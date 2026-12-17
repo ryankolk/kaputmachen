@@ -1,0 +1,206 @@
+// NeoPixel Ring simple sketch (c) 2013 Shae Erisson
+// Released under the GPLv3 license to match the rest of the
+// Adafruit NeoPixel library
+#include "main.h"
+#include <light.h>
+
+#define DELAYVAL 500 // Time (in milliseconds) to pause between pixels
+
+CRGB pixels[PIXELSPERSEGMENT * NUMSEGMENTS];
+int segs[NUMSEGMENTS];
+void setupLight()
+{
+  delay(400);
+  FastLED.addLeds<WS2812B, LED_PIN, GRB>(pixels, (PIXELSPERSEGMENT * NUMSEGMENTS));
+  FastLED.setCorrection(TypicalLEDStrip);
+  FastLED.setBrightness(bri);
+  for (int i = 0; i < PIXELSPERSEGMENT * NUMSEGMENTS; i++)
+  {
+    pixels[i].r = 0;
+    pixels[i].g = 0;
+    pixels[i].b = 0;
+  }
+  for (int i = 0; i < NUMSEGMENTS; i++)
+  {
+    segs[i] = 0;
+  }
+
+  FastLED.show();
+}
+
+int defaultMinR = 59;
+int defaultMinG = 35;
+int defaultMinB = 0;
+
+void segmentLight(int segment, int brightness, int r, int g, int b, bool hasMin)
+{
+  int fadedR = r * brightness / 30;
+  int fadedG = g * brightness / 30;
+  int fadedB = b * brightness / 30;
+
+  int minR = hasMin ? defaultMinR : 0;
+  int minG = hasMin ? defaultMinG : 0;
+  int minB = hasMin ? defaultMinB : 0;
+
+  for (int j = 0; j < PIXELSPERSEGMENT; j++)
+  {
+    pixels[((segment)*PIXELSPERSEGMENT) + j].r = (fadedR < minR) ? minR : fadedR;
+    pixels[((segment)*PIXELSPERSEGMENT) + j].g = (fadedG < minG) ? minG : fadedG;
+    pixels[((segment)*PIXELSPERSEGMENT) + j].b = (fadedG < minB) ? minB : fadedB;
+  }
+}
+
+const int minDelay = 50;      // Minimum delay in milliseconds
+const int maxDelay = 40;      // Maximum delay in milliseconds
+const int initialDelay = 200; // Initial delay in milliseconds
+unsigned long finalValue = random(0, NUMSEGMENTS);
+unsigned long runtimes = random(2, 3);
+int currentDelay = initialDelay;
+unsigned int lightSegment = 0;
+
+unsigned long previousMillis = 0;
+unsigned long interval = maxDelay;
+int fade = 0;
+bool running = false;
+
+unsigned int run = 0;
+int randomLight(int r, int g, int b)
+{
+  run = 0;
+  FastLED.setBrightness(bri);
+  unsigned long currentMillis = millis();
+  if (!running)
+  {
+    fade = 0;
+    lightSegment = (lightSegment % NUMSEGMENTS);
+    finalValue = random(0, NUMSEGMENTS);
+    runtimes = random(3, 5);
+    currentDelay = initialDelay;
+    running = true;
+  }
+  if (lightSegment >= NUMSEGMENTS * runtimes + finalValue + 1)
+  {
+    running = false;
+    switch (segs[finalValue])
+    {
+    case 0:
+      segs[finalValue] = 1;
+      return 1;
+      break;
+    case 1:
+      segs[finalValue] = 0;
+      return 2;
+      break;
+    }
+    DEBUG_PRINTLN("Done!");
+    return 1;
+  }
+  else
+  {
+    FastLED.clear();
+    DEBUG_PRINT(lightSegment);
+    DEBUG_PRINT(" ");
+    DEBUG_PRINT(interval);
+    DEBUG_PRINT(" ");
+    DEBUG_PRINT(currentMillis - previousMillis);
+    DEBUG_PRINT(" ");
+    DEBUG_PRINT((r * fade / 30));
+    DEBUG_PRINT(" ");
+    DEBUG_PRINT((g * fade / 30));
+    DEBUG_PRINT(" ");
+    DEBUG_PRINT((b * fade / 30));
+    DEBUG_PRINT(" ");
+    DEBUG_PRINTLN(fade);
+    if (currentMillis - previousMillis >= interval / 40)
+    {
+      // DEBUG_PRINTLN("currentMillis - previousMillis >= 4");
+      if (fade < 30)
+        fade += 1;
+      if (fade > 30)
+      {
+        fade = 30;
+      }
+    }
+
+    for (int i = 0; i < NUMSEGMENTS; i++)
+    {
+      if ((lightSegment % NUMSEGMENTS) == i)
+      {
+        segmentLight((lightSegment % NUMSEGMENTS), fade, r, g, b, segs[i] == 1);
+      }
+      else if (((lightSegment - 1) % NUMSEGMENTS) == i)
+      {
+        segmentLight(((lightSegment - 1) % NUMSEGMENTS), 30 - fade, r, g, b, segs[i] == 1);
+      }
+      else
+      {
+        segmentLight(i, 30, 0, 0, 0, segs[i] == 1);
+      }
+    }
+    FastLED.show();
+    if (currentMillis - previousMillis >= interval)
+    {
+      // DEBUG_PRINTLN("currentMillis - previousMillis >= interval");
+      fade = 0;
+      previousMillis = currentMillis;
+      lightSegment++;
+      interval = maxDelay + lightSegment * (initialDelay - maxDelay) / (NUMSEGMENTS * runtimes + finalValue);
+    }
+    return 0;
+  }
+}
+
+int position = 0;
+double getBrightness(int pos)
+{
+  double x = (double)pos / 35;
+  if (pos < 35)
+  {
+    return pow(x, 2);
+  }
+  else if (pos < 105) // 35*3 = 105
+  {
+    return -1 * pow(x - 2, 2) + 2;
+  }
+  else if (pos < 140)
+  {
+    return pow((x - 4), 2);
+  }
+  else
+  {
+    return 0;
+  }
+}
+int cycle()
+{
+  unsigned long currentMillis = millis();
+  if (currentMillis - previousMillis >= 10)
+  {
+    for (int i = 0; i < PIXELSPERSEGMENT; i++)
+    {
+      pixels[((finalValue)*PIXELSPERSEGMENT) + i].r = defaultMinR * getBrightness(((i * 20) + position) % 140) / 2;
+      pixels[((finalValue)*PIXELSPERSEGMENT) + i].g = defaultMinG * getBrightness(((i * 20) + position) % 140) / 2;
+      pixels[((finalValue)*PIXELSPERSEGMENT) + i].b = defaultMinB * getBrightness(((i * 20) + position) % 140) / 2;
+    }
+    position++;
+    position %= 140;
+    if (position == 0)
+    {
+      run++;
+    }
+    FastLED.show();
+    previousMillis = currentMillis;
+  }
+  if (run >= 3)
+  {
+    run = 0;
+    position = 0;
+    for (int i = 0; i < NUMSEGMENTS; i++)
+    {
+      segmentLight(i, 30, 0, 0, 0, segs[i] == 1);
+    }
+    FastLED.show();
+    return 1;
+  }
+  return 0;
+}

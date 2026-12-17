@@ -1,0 +1,12 @@
+body {
+  background-color: #111;
+  color: white;
+}
+.container {
+  display: flex;
+  justify-content: center;
+}
+
+.sliderwrap input {
+  width: 100%;
+}

@@ -1,0 +1,4 @@
+// #include <Adafruit_NeoPixel.h>
+int randomLight(int r, int g, int b);
+void setupLight();
+int cycle();
