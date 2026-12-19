@@ -33,8 +33,12 @@ typedef struct Segment
 #include <Preferences.h>
 #include "fcn_declare.h"
 
-extern void setGameMode(unsigned int mode);
-extern unsigned int gamemode;
+constexpr unsigned int levelMode = 2;
+constexpr unsigned int crashMode = 3;
+constexpr unsigned int defaultLevels = 3;
+GLOBAL unsigned int gamemode _INIT(0);
+GLOBAL unsigned int levels _INIT(defaultLevels);
+GLOBAL bool gameRestartRequested _INIT(false);
 
 GLOBAL Preferences prefs;
 
@@ -63,7 +67,9 @@ GLOBAL AsyncWebSocket ws _INIT_N((("/ws")));
 GLOBAL byte interfaceUpdateCallMode _INIT(CALL_MODE_INIT);
 
 #define LED_PIN 14
-#define NUMSEGMENTS 6       // Popular NeoPixel ring size
+#define NUMSEGMENTS 6
+constexpr unsigned int allSegments = (1u << NUMSEGMENTS) - 1;
+GLOBAL unsigned int enabledSegments _INIT(allSegments);
 #define PIXELSPERSEGMENT 14 // Popular NeoPixel ring size
 
 extern CRGB pixels[PIXELSPERSEGMENT * NUMSEGMENTS];

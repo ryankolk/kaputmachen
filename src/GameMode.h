@@ -9,6 +9,7 @@ class GameMode
 public:
   virtual ~GameMode() {}
 
+  virtual void handlePress() {}
   virtual void handleShortPress() = 0;
   virtual void handleLongPress() = 0;
   virtual void update() = 0;

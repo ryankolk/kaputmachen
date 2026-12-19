@@ -171,19 +171,32 @@ void initServer()
 #define JSON_BUFFER_SIZE 10240
   AsyncCallbackJsonWebHandler *handler = new AsyncCallbackJsonWebHandler(F("/json"), [](AsyncWebServerRequest *request)
                                                                          {
-    bool verboseResponse = false;
-    bool isConfig = false;
+    if (!requestJSONBufferLock(14)) {
+      request->send(503);
+      return;
+    }
 
-    if (!requestJSONBufferLock(14)) return;
-
-    DeserializationError error = deserializeJson(doc, (uint8_t*)(request->_tempObject));
+    DeserializationError error = deserializeJson(doc, (uint8_t*)(request->_tempObject), request->contentLength());
     JsonObject root = doc.as<JsonObject>();
-     if (error || root.isNull()) {
+    if (error || root.isNull()) {
       releaseJSONBufferLock();
       request->send(400, "application/json", F("{\"error\":9}")); // ERR_JSON
       return;
     }
-    releaseJSONBufferLock();
+    const bool hasMode = root.containsKey("gamemode");
+    const bool hasSegments = root.containsKey("enabledSegments");
+    const unsigned int segments = root["enabledSegments"] | enabledSegments;
+    const bool hasLevels = root.containsKey("levels");
+    const unsigned int mode = root["gamemode"] | gamemode;
+    const unsigned int target = root["levels"] | levels;
+    if ((hasMode && (!root["gamemode"].is<unsigned int>() || mode > crashMode)) ||
+        (hasSegments && (!root["enabledSegments"].is<unsigned int>() || !segments || segments > allSegments)) ||
+        (hasLevels && (!root["levels"].is<unsigned int>() || target < 1 || target > PIXELSPERSEGMENT))) {
+      releaseJSONBufferLock();
+      request->send(400, "application/json", F("{\"error\":\"Invalid game settings\"}"));
+      return;
+    }
+
     if(root["primary"]){
       primaryR = root["primary"]["r"];
       primaryG = root["primary"]["g"];
@@ -209,12 +222,24 @@ void initServer()
       prefs.putUInt("bri", bri);
     }
 
-    if(root.containsKey("gamemode")){
-      setGameMode(root["gamemode"]);
-      prefs.putUInt("gamemode", root["gamemode"]);
+    const bool segmentsChanged = segments != enabledSegments;
+    if (segmentsChanged) {
+      enabledSegments = segments;
+      prefs.putUInt("enabledSegments", enabledSegments);
     }
-    // Serial.println(r);
-    
+    const bool levelsChanged = target != levels;
+    if (levelsChanged) {
+      levels = target;
+      prefs.putUInt("levels", levels);
+    }
+    if (mode != gamemode) {
+      gamemode = mode;
+      prefs.putUInt("gamemode", gamemode);
+    }
+    if (hasMode || (levelsChanged && mode == levelMode) ||
+        (segmentsChanged && (mode == 0 || mode == levelMode)))
+      gameRestartRequested = true;
+    releaseJSONBufferLock();
     request->send(200, "application/json", F("{\"success\":true}")); }, JSON_BUFFER_SIZE);
   server.addHandler(handler);
   server.addHandler(&ws);

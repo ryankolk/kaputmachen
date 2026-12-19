@@ -9,6 +9,9 @@ public:
   using Callback = std::function<void()>;
 
   Button();
+  bool heldAtBoot() const;
+
+  void setPressCallback(Callback cb) { pressCallback = cb; }
 
   void setShortPressCallback(Callback cb)
   {
@@ -20,9 +23,10 @@ public:
     longPressCallback = cb;
   }
 
-  void checkPress();
+  void checkPress(bool immediateRelease = false);
 
 private:
+  Callback pressCallback;
   Callback shortPressCallback;
   Callback longPressCallback;
 

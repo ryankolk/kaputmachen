@@ -1,130 +1,82 @@
 #define DEFINE_GLOBAL_VARS
 #include "main.h"
-#include <EEPROM.h>
-
-#include "server.h"
-// #include "light.h"
 #include <ArduinoOTA.h>
-
-#include "Button.h"
-#include "LightDriver.h"
-
+#include <EEPROM.h>
+#include <memory>
+#include "server.h"
 #include "gamemodes/KaputtMachen.h"
 #include "gamemodes/BierKwartier.h"
+#include "gamemodes/Crash.h"
 
-LightDriver *lightDriver;
-Button *button;
-GameMode *currentGameMode = nullptr;
-
-unsigned int gamemode = 0;
-
-void setGameMode(unsigned int mode)
+namespace
 {
-  if (currentGameMode)
-  {
-    delete currentGameMode;
-    currentGameMode = nullptr;
-  }
+constexpr int bootCounterAddress = 0;
+constexpr int bootThreshold = 6;
+constexpr unsigned long bootResetTime = 60000;
+bool recovery = false;
+Button *button;
+LightDriver *lights;
+std::unique_ptr<GameMode> game;
 
-  switch (mode)
-  {
-  case 0:
-    currentGameMode = new KaputtMachen();
-    break;
-  case 1:
-    currentGameMode = new BierKwartier();
-    break;
-  default:
-    return; // Invalid mode, do nothing
-    break;
-  }
-
-  currentGameMode->setLightDriver(lightDriver);
-  button->setShortPressCallback([]
-                                { currentGameMode->handleShortPress(); });
-  button->setLongPressCallback([]
-                               { currentGameMode->handleLongPress(); });
-
-  gamemode = mode;
+void startGame()
+{
+  // Switch only between frames, never inside an async HTTP callback.
+  gameRestartRequested = false;
+  if (gamemode == 1)
+    game.reset(new BierKwartier());
+  else if (gamemode == crashMode)
+    game.reset(new Crash());
+  else
+    game.reset(new KaputtMachen(gamemode == levelMode ? levels : 1, enabledSegments));
+  game->setLightDriver(lights);
 }
-const int bootCounterAddress = 0;
-const int bootThreshold = 6;
-const unsigned long bootResetTime = 60000; // 1 minute
+
+bool bootLoopDetected()
+{
+  EEPROM.begin(512);
+  const int count = EEPROM.read(bootCounterAddress);
+  const bool repeated = count != 0xff && count >= bootThreshold;
+  EEPROM.write(bootCounterAddress, repeated ? 0 : (count == 0xff ? 1 : count + 1));
+  EEPROM.commit();
+  return repeated;
+}
+
+void startOTA()
+{
+  const IPAddress ip(4, 3, 2, 1);
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_AP);
+  WiFi.softAPConfig(ip, ip, IPAddress(255, 255, 255, 0));
+  WiFi.softAP(recovery ? "KaputMachen-Recovery" : "KaputMachen", "12345678");
+  ArduinoOTA.setPort(8266);
+  ArduinoOTA.onStart([] { Serial.println("OTA started"); });
+  ArduinoOTA.onEnd([] { Serial.println("OTA finished"); });
+  ArduinoOTA.onError([](ota_error_t error) { Serial.printf("OTA error %u\n", error); });
+  ArduinoOTA.begin();
+}
+}
+
 void setup()
 {
-  prefs.begin("kaputtmachen", false);
-
-  EEPROM.begin(512);
-
-  // Read boot counter
-  int bootCounter = EEPROM.read(bootCounterAddress);
-  bootCounter++;
-  EEPROM.write(bootCounterAddress, bootCounter);
-  EEPROM.commit();
-
-  // Check for bootloop
-  if (bootCounter > bootThreshold)
-  {
-    EEPROM.write(bootCounterAddress, 0);
-    EEPROM.commit();
-    Serial.println("Bootloop detected! Taking corrective action.");
-    WiFi.mode(WIFI_AP);
-    WiFi.softAPConfig(IPAddress(4, 3, 2, 1), IPAddress(4, 3, 2, 1), IPAddress(255, 255, 255, 0));
-    WiFi.softAP("KaputMachen", "12345678", 1, false);
-    ArduinoOTA.onStart([]()
-                       { Serial.println("Start"); });
-    ArduinoOTA.onEnd([]()
-                     { Serial.println("\nEnd"); });
-    ArduinoOTA.onProgress([](unsigned int progress, unsigned int total)
-                          { Serial.printf("Progress: %u%%\r", (progress / (total / 100))); });
-    ArduinoOTA.onError([](ota_error_t error)
-                       {
-    Serial.printf("Error[%u]: ", error);
-    if (error == OTA_AUTH_ERROR) Serial.println("Auth Failed");
-    else if (error == OTA_BEGIN_ERROR) Serial.println("Begin Failed");
-    else if (error == OTA_CONNECT_ERROR) Serial.println("Connect Failed");
-    else if (error == OTA_RECEIVE_ERROR) Serial.println("Receive Failed");
-    else if (error == OTA_END_ERROR) Serial.println("End Failed"); });
-    ArduinoOTA.begin();
-    // Take corrective action, e.g., enter safe mode or halt the system
-    while (true)
-    {
-      ArduinoOTA.handle();
-      delay(20);
-    }
-  }
-
-  WiFi.mode(WIFI_AP);
-  WiFi.softAPConfig(IPAddress(4, 3, 2, 1), IPAddress(4, 3, 2, 1), IPAddress(255, 255, 255, 0));
-  WiFi.softAP("KaputMachen", "12345678", 1, false);
-
-  initServer();
   Serial.begin(115200);
+  static Button gameButton;
+  button = &gameButton;
+  // Manual recovery must work even when flash-backed settings are broken.
+  recovery = button->heldAtBoot() || bootLoopDetected();
+  startOTA();
+  if (recovery)
+    return;
 
-  lightDriver = new LightDriver();
-  button = new Button();
-  // setupLight();
-  // test = 0;
-  ws.onEvent(wsEvent);
-
-  ArduinoOTA.onStart([]()
-                     { Serial.println("Start"); });
-  ArduinoOTA.onEnd([]()
-                   { Serial.println("\nEnd"); });
-  ArduinoOTA.onProgress([](unsigned int progress, unsigned int total)
-                        { Serial.printf("Progress: %u%%\r", (progress / (total / 100))); });
-  ArduinoOTA.onError([](ota_error_t error)
-                     {
-    Serial.printf("Error[%u]: ", error);
-    if (error == OTA_AUTH_ERROR) Serial.println("Auth Failed");
-    else if (error == OTA_BEGIN_ERROR) Serial.println("Begin Failed");
-    else if (error == OTA_CONNECT_ERROR) Serial.println("Connect Failed");
-    else if (error == OTA_RECEIVE_ERROR) Serial.println("Receive Failed");
-    else if (error == OTA_END_ERROR) Serial.println("End Failed"); });
-  ArduinoOTA.begin();
-
-  // get the gamemode, primary rgb and secodary rgb from preferences
+  prefs.begin("kaputtmachen", false);
   gamemode = prefs.getUInt("gamemode", 0);
+  if (gamemode > crashMode)
+    gamemode = 0;
+  enabledSegments = prefs.getUInt("enabledSegments", allSegments);
+  if (!enabledSegments || enabledSegments > allSegments)
+    enabledSegments = allSegments;
+  levels = prefs.getUInt("levels", defaultLevels);
+  if (levels < 1 || levels > PIXELSPERSEGMENT)
+    levels = defaultLevels;
   primaryR = prefs.getUInt("primaryR", 255);
   primaryG = prefs.getUInt("primaryG", 255);
   primaryB = prefs.getUInt("primaryB", 0);
@@ -133,35 +85,36 @@ void setup()
   secondaryB = prefs.getUInt("secondaryB", 0);
   bri = prefs.getUInt("bri", 200);
 
-  setGameMode(gamemode);
+  static LightDriver driver;
+  lights = &driver;
+  startGame();
+  button->setPressCallback([] { game->handlePress(); });
+  button->setShortPressCallback([] { game->handleShortPress(); });
+  button->setLongPressCallback([] { game->handleLongPress(); });
+  ws.onEvent(wsEvent);
+  initServer();
 }
-int test1 = 0;
+
 void loop()
 {
-  // if (!test1)
-  // {
-  //   if (currentGameMode)
-  //   {
-  //     currentGameMode->handleShortPress();
-  //     test1 = 1;
-  //   }
-  // }
-  button->checkPress();
-  // lightDriver->update();
+  ArduinoOTA.handle();
+  if (recovery)
+  {
+    delay(1);
+    return;
+  }
 
-  if (currentGameMode)
-    currentGameMode->update();
-
+  if (gameRestartRequested)
+    startGame();
+  button->checkPress(gamemode == crashMode);
+  game->update();
   handleWs();
 
-  // Reset boot counter after 1 minute
-  static unsigned long bootResetStartTime = millis();
   static bool bootCounterReset = false;
-  if (millis() - bootResetStartTime > bootResetTime && !bootCounterReset)
+  if (!bootCounterReset && millis() >= bootResetTime)
   {
     EEPROM.write(bootCounterAddress, 0);
-    EEPROM.commit();
+    EEPROM.end();
     bootCounterReset = true;
   }
-  ArduinoOTA.handle();
 }

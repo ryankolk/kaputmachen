@@ -89,7 +89,7 @@ double getBrightness(int pos)
   {
     return -1 * pow(x - 2, 2) + 2;
   }
-  else if (pos < 4)
+  else if (x < 4)
   {
     return pow((x - 4), 2);
   }

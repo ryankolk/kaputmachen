@@ -121,67 +121,21 @@ void wsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType 
 
 void sendDataWs(AsyncWebSocketClient *client)
 {
-  if (!ws.count())
-    return;
-  AsyncWebSocketMessageBuffer *buffer;
-
-  if (!requestJSONBufferLock(12))
+  if (!ws.count() || !requestJSONBufferLock(12))
     return;
 
-  JsonObject state = doc.createNestedObject("state");
-  serializeState(state);
-  // JsonObject info = doc.createNestedObject("info");
-  // serializeInfo(info);
-
-  size_t len = measureJson(doc);
-  DEBUG_PRINTF("JSON buffer size: %u for WS request (%u).\n", doc.memoryUsage(), len);
-
-  size_t heap1 = ESP.getFreeHeap();
-  DEBUG_PRINT(F("heap "));
-  DEBUG_PRINTLN(ESP.getFreeHeap());
-#ifdef ESP8266
-  if (len > heap1)
-  {
-    DEBUG_PRINTLN(F("Out of memory (WS)!"));
-    return;
-  }
-#endif
-  buffer = ws.makeBuffer(len); // will not allocate correct memory sometimes on ESP8266
-#ifdef ESP8266
-  size_t heap2 = ESP.getFreeHeap();
-  DEBUG_PRINT(F("heap "));
-  DEBUG_PRINTLN(ESP.getFreeHeap());
-#else
-  size_t heap2 = 0; // ESP32 variants do not have the same issue and will work without checking heap allocation
-#endif
-  if (!buffer || heap1 - heap2 < len)
-  {
-    releaseJSONBufferLock();
-    DEBUG_PRINTLN(F("WS buffer allocation failed."));
-    ws.closeAll(1013);    // code 1013 = temporary overload, try again later
-    ws.cleanupClients(0); // disconnect all clients to release memory
-    ws._cleanBuffers();
-    return; // out of memory
-  }
-
-  buffer->lock();
-  serializeJson(doc, (char *)buffer->get(), len);
-
-  DEBUG_PRINT(F("Sending WS data "));
-  if (client)
-  {
-    client->text(buffer);
-    DEBUG_PRINTLN(F("to a single client."));
-  }
-  else
-  {
-    ws.textAll(buffer);
-    DEBUG_PRINTLN(F("to multiple clients."));
-  }
-  buffer->unlock();
-  ws._cleanBuffers();
-
+  serializeState(doc.createNestedObject("state"));
+  AsyncWebSocketBuffer buffer(measureJson(doc));
+  if (buffer)
+    serializeJson(doc, buffer.data(), buffer.size());
   releaseJSONBufferLock();
+
+  if (!buffer)
+    return;
+  if (client)
+    client->text(std::move(buffer));
+  else
+    ws.textAll(std::move(buffer));
 }
 
 bool sendLiveLedsWs(uint32_t wsClient)
@@ -190,37 +144,21 @@ bool sendLiveLedsWs(uint32_t wsClient)
   if (!wsc || wsc->queueLength() > 0)
     return false; // only send if queue free
 
-  uint16_t used = PIXELSPERSEGMENT * NUMSEGMENTS;
-#ifdef ESP8266
-  const size_t MAX_LIVE_LEDS_WS = 256U;
-#else
-  const size_t MAX_LIVE_LEDS_WS = 1024U;
-#endif
-  size_t n = ((used - 1) / MAX_LIVE_LEDS_WS) + 1; // only serve every n'th LED if count over MAX_LIVE_LEDS_WS
-  size_t pos = 2;                                 // start of data
-  size_t bufSize = pos + (used / n) * 3;
+  constexpr size_t count = PIXELSPERSEGMENT * NUMSEGMENTS;
+  AsyncWebSocketBuffer buffer(2 + count * 3);
+  if (!buffer)
+    return false;
 
-  AsyncWebSocketMessageBuffer *wsBuf = ws.makeBuffer(bufSize);
-  if (!wsBuf)
-    return false; // out of memory
-  uint8_t *buffer = wsBuf->get();
-  buffer[0] = 'L';
-  buffer[1] = 1; // version
-  for (size_t i = 0; pos < bufSize - 2; i += n)
+  buffer.data()[0] = 'L';
+  buffer.data()[1] = 1;
+  const CRGB *leds = FastLED.leds();
+  for (size_t i = 0; i < count; ++i)
   {
-
-    uint8_t r = FastLED.leds()[i].r;
-    uint8_t g = FastLED.leds()[i].g;
-    uint8_t b = FastLED.leds()[i].b;
-    // uint8_t r = 255;
-    // uint8_t g = 255;
-    // uint8_t b = 255;
-    buffer[pos++] = r; // scale8(r, FastLED.getBrightness()); // R, add white channel to RGB channels as a simple RGBW -> RGB map
-    buffer[pos++] = g; // scale8(g, FastLED.getBrightness()); // G
-    buffer[pos++] = b; // scale8(b, FastLED.getBrightness()); // B
+    buffer.data()[2 + 3 * i] = leds[i].r;
+    buffer.data()[3 + 3 * i] = leds[i].g;
+    buffer.data()[4 + 3 * i] = leds[i].b;
   }
-
-  wsc->binary(wsBuf);
+  wsc->binary(std::move(buffer));
   return true;
 }
 
@@ -248,11 +186,8 @@ void handleWs()
 #else
     ws.cleanupClients();
 #endif
-    bool success = true;
     if (wsLiveClientId)
       sendDataWs();
     wsLastEventTime = millis();
-    // if (!success)
-    //   wsLastEventTime -= 20; // try again in 20ms if failed due to non-empty WS queue
   }
 }

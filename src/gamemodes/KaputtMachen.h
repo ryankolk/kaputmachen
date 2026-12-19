@@ -1,43 +1,28 @@
-#ifndef MODE1_H
-#define MODE1_H
+#pragma once
 
 #include "GameMode.h"
 
 class KaputtMachen : public GameMode
 {
 public:
-  void handleShortPress();
+  KaputtMachen(unsigned int levels, unsigned int enabled)
+      : levels(levels), enabled(enabled) {}
 
-  void handleLongPress();
-
-  void update();
+  void handleShortPress() override;
+  void handleLongPress() override;
+  void update() override;
 
 private:
-  enum class State
-  {
-    IDLE,
-    SETUP,
-    RUNNING,
-    CYCLING
-  };
+  const unsigned int levels;
+  const unsigned int enabled;
+  unsigned int hits[NUMSEGMENTS] = {};
+  unsigned int candidates[NUMSEGMENTS] = {};
+  unsigned int count = 0;
+  unsigned int step = 0;
+  unsigned int lastStep = 0;
+  unsigned long stepStart = 0;
+  unsigned long interval = 0;
+  bool spinning = false;
 
-  State currentState = State::IDLE;
-
-  unsigned int finalValue;
-  unsigned int runtimes;
-  const int minDelay = 50;      // Minimum delay in milliseconds
-  const int maxDelay = 40;      // Maximum delay in milliseconds
-  const int initialDelay = 200; // Initial delay in milliseconds
-  int currentDelay = initialDelay;
-  unsigned int currentSegment = 0;
-  unsigned int fade = 0;
-  int segs[NUMSEGMENTS] = {0, 0, 0, 0, 0, 0};
-
-  unsigned long previousMillis = 0;
-  unsigned long interval = maxDelay;
-
-  void LightUpSegment(int segment, int fade, int r, int g, int b, bool on);
-  unsigned int cycleRun = 0;
+  void draw(unsigned int fade = 0);
 };
-
-#endif // MODE1_H

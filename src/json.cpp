@@ -559,6 +559,8 @@ void serializeState(JsonObject root)
   root["bri"] = bri;
 
   root["gamemode"] = gamemode;
+  root["levels"] = levels;
+  root["enabledSegments"] = enabledSegments;
   // if (includeBri) {
   //   root["on"] = (bri > 0);
   //   root["bri"] = briLast;

@@ -1,18 +1,28 @@
 #include "Button.h"
 #include <Arduino.h>
 
-const int buttonPin = 13;                      // Define the pin where the button is connected
+constexpr int buttonPin = 13;
+// Preserve the original short/long press timing on this board.
+constexpr int pressedState = HIGH;
 const unsigned long longPressThreshold = 1000; // Threshold for long press in milliseconds
 
 Button::Button()
 {
   pinMode(buttonPin, INPUT_PULLUP);
-  lastButtonState = LOW;
+  lastButtonState = !pressedState;
   lastDebounceTime = 0;
-  buttonState = LOW;
+  buttonState = !pressedState;
 }
 
-void Button::checkPress()
+bool Button::heldAtBoot() const
+{
+  if (digitalRead(buttonPin) != pressedState)
+    return false;
+  delay(debounceDelay);
+  return digitalRead(buttonPin) == pressedState;
+}
+
+void Button::checkPress(bool immediateRelease)
 {
   int reading = digitalRead(buttonPin);
   unsigned long currentTime = millis();
@@ -22,16 +32,19 @@ void Button::checkPress()
     lastDebounceTime = currentTime;
   }
 
-  if ((currentTime - lastDebounceTime) > debounceDelay)
+  // A timed game scores the first release edge. The next press still needs debounce.
+  if ((immediateRelease && reading != pressedState) || currentTime - lastDebounceTime > debounceDelay)
   {
     if (reading != buttonState)
     {
       buttonState = reading;
 
-      if (buttonState == HIGH)
+      if (buttonState == pressedState)
       {
         // Button pressed
         pressStartTime = currentTime;
+        if (pressCallback)
+          pressCallback();
       }
       else
       {

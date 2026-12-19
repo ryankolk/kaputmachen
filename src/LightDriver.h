@@ -25,7 +25,7 @@ private:
   void (**animations)(CRGB *, int);
 
   void applyIdleColors();
-  unsigned long previousMillis;
+  unsigned long previousMillis = 0;
   unsigned int position = 0;
 };
 
