@@ -23,18 +23,26 @@ void Crash::advance(bool released)
   if (running && reached == displayed)
     return;
 
-  displayed = reached >= full ? full : reached;
-  if (!running)
+  if (crashed)
+  {
+    displayed = ((crashAt + rows - 1) / rows) * rows;
+  }
+  else
+  {
+    displayed = reached >= full ? full : reached;
+  }
+  if (!running && !crashed)
     displayed -= displayed % rows;
 
   lightDriver->clearBuffer();
+  const unsigned int crashRing = (crashAt - 1) / rows;
   for (unsigned int ring = 0; ring < NUMSEGMENTS; ++ring)
   {
     for (unsigned int led = 0; led < PIXELSPERSEGMENT; ++led)
     {
       // Count up the two sides together: 0, (1,13), (2,12), ... 7.
       const unsigned int row = led < rows ? led : PIXELSPERSEGMENT - led;
-      if (crashed)
+      if (crashed && ring <= crashRing)
         lightDriver->setColor(ring, led, 255, 0, 0);
       else if (ring * rows + row < displayed)
       {

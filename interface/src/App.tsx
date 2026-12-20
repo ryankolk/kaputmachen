@@ -130,8 +130,9 @@ function Card({
               })}
             </div>
             <p className="mt-3 text-sm text-gray-300">
-              Kies minimaal één glas. Volle glazen doen niet meer mee.
-              Houd de spelknop één seconde ingedrukt en laat los om opnieuw te beginnen.
+              Kies minimaal één glas. Een vol glas dat wordt geraakt, draait
+              tot de volgende druk op de spelknop; die start de volgende ronde.
+              Houd de knop één seconde ingedrukt en laat los om alles te resetten.
             </p>
           </fieldset>
         )}

@@ -3,6 +3,7 @@
 void KaputtMachen::handleLongPress()
 {
   spinning = false;
+  triggeredRingSpinning = false;
   for (auto &hit : hits)
     hit = 0;
   draw();
@@ -13,10 +14,13 @@ void KaputtMachen::handleShortPress()
   if (spinning)
     return;
 
-  // Choose uniformly from the same rings used by the animation.
+  // A short press during the trigger animation starts the next round.
+  triggeredRingSpinning = false;
+
+  // Full rings remain in the spin so landing on one can keep it rolling.
   count = 0;
   for (unsigned int ring = 0; ring < NUMSEGMENTS; ++ring)
-    if ((enabled & (1u << ring)) && hits[ring] < levels)
+    if (enabled & (1u << ring))
       candidates[count++] = ring;
   if (!count)
     return;
@@ -57,6 +61,12 @@ void KaputtMachen::draw(unsigned int fade)
 
 void KaputtMachen::update()
 {
+  if (triggeredRingSpinning)
+  {
+    lightDriver->cycleSegment(triggeredRing, secondaryR, secondaryG, secondaryB);
+    return;
+  }
+
   if (!spinning)
     return;
 
@@ -74,7 +84,18 @@ void KaputtMachen::update()
     return;
   }
 
-  ++hits[candidates[lastStep % count]];
+  const unsigned int ring = candidates[lastStep % count];
+  if (hits[ring] >= levels)
+  {
+    hits[ring] = 0;
+    spinning = false;
+    triggeredRing = ring;
+    triggeredRingSpinning = true;
+    draw();
+    return;
+  }
+
+  ++hits[ring];
   spinning = false;
   draw();
 }

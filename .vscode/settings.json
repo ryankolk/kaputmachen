@@ -3,5 +3,6 @@
     "bitset": "cpp",
     "random": "cpp",
     "functional": "cpp"
-  }
+  },
+  "python.terminal.useEnvFile": true
 }

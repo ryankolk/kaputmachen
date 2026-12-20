@@ -28,9 +28,19 @@ void testKaputtMachen()
       spin(game, 2);
       lights.check(2, 14 - (target - hit) * 14 / target);
     }
-    spin(game, 2); // Candidate 2 now maps to ring 3.
-    lights.check(2, 14);
-    lights.check(3, 14 - (target - 1) * 14 / target);
+    game.handleShortPress();
+    for (int i = 0; i < 1000; ++i)
+    {
+      now += 10;
+      game.update();
+    }
+    assert(lights.lastCycledRing == 2 && lights.cycleCalls > 0);
+    for (int led = 0; led < 14; ++led)
+    {
+      for (int ring = 0; ring < 6; ++ring)
+        if (ring != 2)
+          assert(!lights.red[ring][led] && !lights.green[ring][led] && !lights.blue[ring][led]);
+    }
   }
 
   KaputtMachen game(3, 0b100001);
@@ -60,6 +70,47 @@ void testKaputtMachen()
   lights.check(5, 0);
 }
 
+void testKaputtMachenFullRingSpin()
+{
+  const int levelTargets[] = {1, 3};
+  for (const int levels : levelTargets)
+  {
+    LightDriver lights;
+    KaputtMachen game(levels, 0b11);
+    game.lightDriver = &lights;
+    landing = 0;
+    for (int hit = 0; hit < levels; ++hit)
+      spin(game, 0);
+    lights.check(0, 14);
+
+    game.handleShortPress();
+    for (int i = 0; i < 900; ++i)
+    {
+      now += 10;
+      game.update();
+    }
+
+    // The full first ring rotates locally; no other ring should animate.
+    assert(lights.lastCycledRing == 0 && lights.cycleCalls > 0);
+    for (int ring = 1; ring < 6; ++ring)
+      for (int led = 0; led < 14; ++led)
+        assert(!lights.red[ring][led] && !lights.green[ring][led] && !lights.blue[ring][led]);
+
+    const int priorCalls = lights.cycleCalls;
+    const int priorPosition = lights.lastCyclePosition;
+    now += 80;
+    game.update();
+    assert(lights.cycleCalls == priorCalls + 1);
+    assert(lights.lastCycledRing == 0 && lights.lastCyclePosition != priorPosition);
+
+    // The next short press launches a fresh roll and can fill the other ring.
+    landing = 1;
+    spin(game, 1);
+    lights.check(0, 0);
+    lights.check(1, 14 - (levels - 1) * 14 / levels);
+  }
+}
+
 void testCrash()
 {
   LightDriver lights;
@@ -85,12 +136,19 @@ void testCrash()
   game.handlePress();
   now += 1500;
   game.handleLongPress();
-  assert(lights.red[0][0] && !lights.blue[0][0]);
+  for (int led = 0; led < 14; ++led)
+  {
+    assert(lights.red[0][led] == 255);
+    assert(!lights.green[0][led] && !lights.blue[0][led]);
+    assert(lights.red[1][led] == 255);
+    assert(!lights.green[1][led] && !lights.blue[1][led]);
+  }
+  lights.check(2, 0);
 
   // Exhaust the six possible draws, including a skipped final frame.
   for (landing = 0; landing < 6; ++landing)
   {
-    crashRow = 48;
+    crashRow = 17;
     game.handlePress();
     now += 9000;
     game.update();
@@ -98,7 +156,11 @@ void testCrash()
     for (int i = 0; i < 6; ++i)
     {
       lights.check(i, landing == 0 ? 14 : 0);
-      assert(lights.red[i][0] == (landing == 0 ? 0 : 255));
+      for (int led = 0; led < 14; ++led)
+      {
+        assert(lights.red[i][led] == (landing != 0 && i <= 2 ? 255 : 0));
+        assert(!lights.blue[i][led]);
+      }
     }
   }
 }
@@ -106,5 +168,6 @@ void testCrash()
 int main()
 {
   testKaputtMachen();
+  testKaputtMachenFullRingSpin();
   testCrash();
 }

@@ -1,6 +1,5 @@
-
-#ifndef SERVER_H
-#define SERVER_H
+#ifndef KAPUT_WEBSERVER_H
+#define KAPUT_WEBSERVER_H
 #define SET_F(x) (const char *)F(x)
 #define WLED_FS LittleFS
 #include "main.h"
@@ -11,4 +10,4 @@ void registerRoute(String url, uint8_t *data, size_t length, const String &mimet
 bool handleIfNoneMatchCacheHeader(AsyncWebServerRequest *request);
 void setStaticContentCacheHeaders(AsyncWebServerResponse *response);
 
-#endif // SERVER_H
+#endif // KAPUT_WEBSERVER_H

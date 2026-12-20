@@ -24,6 +24,8 @@ struct LightDriver
 {
   int green[6][14] = {};
   int red[6][14] = {}, blue[6][14] = {};
+  int cycleCalls = 0, lastCycledRing = -1, lastCyclePosition = -1;
+  int cyclePosition = 0;
   void clearBuffer() { *this = {}; }
   void setColor(int ring, int led, int r, int g, int b)
   {
@@ -31,6 +33,17 @@ struct LightDriver
     red[ring][led] = r;
     green[ring][led] = g;
     blue[ring][led] = b;
+  }
+  bool cycleSegment(int ring, int r, int g, int b)
+  {
+    lastCycledRing = ring;
+    lastCyclePosition = cyclePosition;
+    ++cycleCalls;
+    for (int led = 0; led < 14; ++led)
+      setColor(ring, led, led == cyclePosition ? r : 0,
+          led == cyclePosition ? g : 0, led == cyclePosition ? b : 0);
+    cyclePosition = (cyclePosition + 1) % 14;
+    return cyclePosition == 0;
   }
   void update() {}
   void check(int ring, int count)

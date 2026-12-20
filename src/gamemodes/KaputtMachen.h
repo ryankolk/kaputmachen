@@ -23,6 +23,8 @@ private:
   unsigned long stepStart = 0;
   unsigned long interval = 0;
   bool spinning = false;
+  bool triggeredRingSpinning = false;
+  unsigned int triggeredRing = 0;
 
   void draw(unsigned int fade = 0);
 };

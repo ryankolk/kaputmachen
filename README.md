@@ -6,14 +6,15 @@ Connect to `KaputMachen` and open http://4.3.2.1/ to choose a game.
 
 Tap the numbered glasses in either Kaputt Machen dialog to choose which
 rings participate. Keep at least one enabled and press **Begin!**. A short
-press spins among the enabled rings that still have room. Classic fills a
-ring in one hit. **Levels** takes 1–14 hits per ring. Three hits light 5,
-10, then 14 LEDs. Completed rings stay lit and cannot be selected again.
+press spins among the enabled rings. Classic fills a ring in one hit.
+**Levels** takes 1–14 hits per ring. Three hits light 5, 10, then 14 LEDs.
+Completed rings stay lit until a spin lands on one. That ring then clears and
+rotates a light around itself until the next short press starts another round.
 
 Hold the game button for at least one second and release to clear progress,
-even during a spin. Once every enabled ring is full, short presses do nothing
-until reset. Both modes share the enabled rings. The selection, mode and
-level target survive a reboot. Progress resets when starting a game or rebooting.
+even during a spin. Both modes share the enabled rings. The selection, mode
+and level target survive a reboot. Progress resets when starting a game or
+rebooting.
 
 ## Crash
 
@@ -24,8 +25,10 @@ secondary color. Releasing before the first full ring scores zero.
 
 At the start of each round, one draw in six allows a full meter. Otherwise,
 the game chooses a crash point uniformly from rows 2–48. Reaching that row
-turns the meter red and ends the round. Reaching the top safely banks all six
-rings automatically. Release and press again to play another round.
+ends the round. Previously completed rings stay in the secondary color, and
+the failing ring rounds up to a full ring in red; later rings stay dark.
+Reaching the top safely banks all six rings automatically. Release and press
+again to play another round.
 
 ## Game settings
 
