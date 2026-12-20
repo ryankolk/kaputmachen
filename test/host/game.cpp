@@ -118,10 +118,22 @@ void testCrash()
   game.lightDriver = &lights;
   landing = 0;
   game.handlePress();
-  assert(lights.blue[0][0] && !lights.blue[0][1]);
-  now += 125;
+  assert(!lights.blue[0][0] && !lights.blue[0][1]);
+  now += 60;
   game.update();
-  assert(lights.blue[0][1] && lights.blue[0][13] && !lights.blue[0][2]);
+  assert(lights.blue[0][0] > 0 && lights.blue[0][0] < 255);
+  assert(!lights.blue[0][1] && !lights.blue[0][13]);
+  now += 65;
+  game.update();
+  assert(lights.blue[0][0] == 255);
+  assert(!lights.blue[0][1] && !lights.blue[0][13]);
+  now += 60;
+  game.update();
+  assert(lights.blue[0][1] > 0 && lights.blue[0][1] < 255);
+  now += 65;
+  game.update();
+  assert(lights.blue[0][1] == 255 && lights.blue[0][13] == 255);
+  assert(!lights.blue[0][2]);
   game.handleShortPress();
   lights.check(0, 0);
   assert(!lights.red[0][0]);
@@ -162,7 +174,42 @@ void testCrash()
         assert(!lights.blue[i][led]);
       }
     }
+    if (landing == 0)
+    {
+      const int previousCalls = lights.allCycleCalls;
+      now += 10;
+      game.update();
+      assert(lights.allCycleCalls == previousCalls + 1);
+      for (int ring = 0; ring < 6; ++ring)
+        assert(lights.green[ring][lights.allCyclePosition - 1] == 255);
+    }
+    else
+    {
+      const int previousCalls = lights.allCycleCalls;
+      game.update();
+      assert(lights.allCycleCalls == previousCalls);
+    }
   }
+}
+
+void testCrashWinCompletesFadeOnTime()
+{
+  LightDriver lights;
+  Crash game;
+  game.lightDriver = &lights;
+  landing = 0;
+  game.handlePress();
+
+  now += 46 * 125;
+  game.update();
+  now += 60;
+  game.update();
+  assert(lights.blue[5][6] > 0 && lights.blue[5][6] < 255);
+  assert(lights.blue[5][7] > 0 && lights.blue[5][7] < 255);
+
+  now += 65;
+  game.update();
+  lights.check(5, 14);
 }
 
 int main()
@@ -170,4 +217,5 @@ int main()
   testKaputtMachen();
   testKaputtMachenFullRingSpin();
   testCrash();
+  testCrashWinCompletesFadeOnTime();
 }

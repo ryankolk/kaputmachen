@@ -11,6 +11,7 @@ public:
   void setColor(int circleIndex, int r, int g, int b);
   void setColor(int circleIndex, int lightIndex, int r, int g, int b);
   bool cycleSegment(int circleIndex, int r, int g, int b);
+  void cycleAllSegments(int r, int g, int b);
   void setIdleColor(int circleIndex, int r, int g, int b);
   // void setAnimation(int circleIndex, void (*animationFunc)(CRGB *, int));
   void update();

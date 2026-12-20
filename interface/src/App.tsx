@@ -130,8 +130,9 @@ function Card({
               })}
             </div>
             <p className="mt-3 text-sm text-gray-300">
-              Kies minimaal één glas. Een vol glas dat wordt geraakt, draait
-              tot de volgende druk op de spelknop; die start de volgende ronde.
+              Kies minimaal één glas. Een vol glas dat wordt geraakt, maakt
+              zich leeg en draait tot de volgende druk op de spelknop; die start
+              de volgende ronde.
               Houd de knop één seconde ingedrukt en laat los om alles te resetten.
             </p>
           </fieldset>
@@ -456,21 +457,16 @@ function App() {
       </header>
       <div className="px-4 pt-4 pb-[calc(20vw+2rem)] gap-4 grid">
         <Card
-          title="Kaputt Machen"
-          content="Druk kort op de knop. Elke treffer vult één glas."
+          title="Kaputmachen"
+          content="Druk kort op de knop. Stel in hoeveel treffers elk glas nodig heeft; kies 1 om het in één keer te vullen."
           Icon={<Glass />}
-          selected={activeGamemode === 0}
+          selected={activeGamemode === 0 || activeGamemode === 2}
+          levels={activeGamemode === 0 ? 1 : levels}
           enabledSegments={enabledSegments}
-          start={(_, mask) => handleStartGame(0, undefined, mask)}
-        />
-        <Card
-          title="Kaputt Machen · Levels"
-          content="Elke treffer vult een deel van de ring. Drink als de ring vol is."
-          Icon={<Glass />}
-          selected={activeGamemode === 2}
-          levels={levels}
-          enabledSegments={enabledSegments}
-          start={(target, mask) => handleStartGame(2, target, mask)}
+          start={(target, mask) => {
+            const levelTarget = target ?? 1;
+            handleStartGame(levelTarget === 1 ? 0 : 2, levelTarget, mask);
+          }}
         />
         <Card
           title="Crash"

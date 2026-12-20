@@ -120,3 +120,23 @@ bool LightDriver::cycleSegment(int circleIndex, int r, int g, int b)
   }
   return 0;
 }
+
+void LightDriver::cycleAllSegments(int r, int g, int b)
+{
+  unsigned long currentMillis = millis();
+  if (currentMillis - previousMillis < 10)
+    return;
+
+  for (int i = 0; i < ledsPerCircle; ++i)
+  {
+    const double brightness = getBrightness((i * 20 + position) % 140) / 2;
+    const CRGB color(r * brightness, g * brightness, b * brightness);
+    for (int circle = 0; circle < numCircles; ++circle)
+    {
+      leds[circle * ledsPerCircle + i] = color;
+    }
+  }
+  position = (position + 1) % 140;
+  FastLED.show();
+  previousMillis = currentMillis;
+}
