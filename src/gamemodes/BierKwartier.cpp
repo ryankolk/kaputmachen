@@ -59,12 +59,13 @@ void BierKwartier::update()
     currentSegment = 0;
     finalValue = random(minThrow, NUMSEGMENTS);
     runtimes = random(2, 7);
+    rollLength = (NUMSEGMENTS - minThrow) * runtimes + (finalValue - minThrow) + 1;
     currentDelay = initialDelay;
     // setup the game
     currentState = State::ROLL;
     break;
   case State::ROLL:
-    if (currentSegment >= NUMSEGMENTS * runtimes + finalValue + 1)
+    if (currentSegment >= rollLength)
     {
       // if (segs[finalValue] == 0)
       // {
@@ -86,14 +87,19 @@ void BierKwartier::update()
         }
       }
       lightDriver->clearBuffer();
+      const unsigned int currentValue = minThrow + currentSegment % (NUMSEGMENTS - minThrow);
       for (unsigned int i = 0; i < NUMSEGMENTS; i++)
       {
-        if ((currentSegment % NUMSEGMENTS) == i)
+        if (i < minThrow)
+        {
+          LightUpSegment(i, 30, primaryR, primaryG, primaryB);
+        }
+        else if (currentValue == i)
         {
           // Light up the current segment
-          LightUpSegment((currentSegment % NUMSEGMENTS), fade, primaryR, primaryG, primaryB);
+          LightUpSegment(currentValue, fade, primaryR, primaryG, primaryB);
         }
-        else if (((currentSegment) % NUMSEGMENTS) > i)
+        else if (currentValue > i)
         {
           // Light previous segments
           LightUpSegment(i, 30, primaryR, primaryG, primaryB);
@@ -110,7 +116,7 @@ void BierKwartier::update()
         fade = 0;
         previousMillis = currentMillis;
         currentSegment++;
-        interval = maxDelay + currentSegment * (initialDelay - maxDelay) / (NUMSEGMENTS * runtimes + finalValue);
+        interval = maxDelay + currentSegment * (initialDelay - maxDelay) / (rollLength - 1);
       }
     }
     // run the game

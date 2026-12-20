@@ -561,6 +561,9 @@ void serializeState(JsonObject root)
   root["gamemode"] = gamemode;
   root["levels"] = levels;
   root["enabledSegments"] = enabledSegments;
+  root["bierMinRoll"] = bierMinRoll;
+  root["crashRoundUp"] = crashRoundUp;
+  root["crashSixChance"] = crashSixChance;
   // if (includeBri) {
   //   root["on"] = (bri > 0);
   //   root["bri"] = briLast;

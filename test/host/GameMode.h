@@ -8,6 +8,8 @@ extern unsigned long now;
 extern int landing;
 inline unsigned long millis() { return now; }
 extern int crashRow;
+extern int randomLowerBounds[16];
+extern int randomLowerBoundCount;
 inline int random(int bound)
 {
   assert(landing >= 0 && landing < bound);
@@ -15,6 +17,8 @@ inline int random(int bound)
 }
 inline int random(int low, int bound)
 {
+  if (randomLowerBoundCount < 16)
+    randomLowerBounds[randomLowerBoundCount++] = low;
   const int result = low == 2 ? crashRow : low;
   assert(result >= low && result < bound);
   return result;

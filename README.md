@@ -36,6 +36,14 @@ multiple hits), Bier Kwartier (1) and Crash (3). For example,
 `{"gamemode":2,"levels":3,"enabledSegments":37}` starts Kaputmachen with
 three hits per ring and glasses 1, 3 and 6. The lowest bit represents glass 1.
 Values from 1 to 63 are valid. Bier Kwartier and Crash always use all rings.
+Bier Kwartier accepts `bierMinRoll` from 1 to 6. The selected number and all
+higher numbers remain possible initial rolls. Lower numbers stay lit and are
+skipped by the roll animation.
+Crash accepts `crashRoundUp` (default `true`) to round the failing ring up to
+solid red. The **Alles of niets** option turns this off: reached rows stay
+solid red while the unreached meter pulses red. `crashSixChance` is an integer
+percentage from 0 to 100 (default 17). If a six is not hit, the crash row is
+still chosen randomly.
 
 ## OTA and recovery
 
@@ -64,6 +72,6 @@ upload firmware. Use a trusted environment.
 - Run the host simulations from the project root.
 
 ```sh
-g++ -std=c++17 -Itest/host -Isrc test/host/game.cpp src/gamemodes/KaputtMachen.cpp src/gamemodes/Crash.cpp -o /tmp/kap-game && /tmp/kap-game
+g++ -std=c++17 -Itest/host -Isrc test/host/game.cpp src/gamemodes/KaputtMachen.cpp src/gamemodes/BierKwartier.cpp src/gamemodes/Crash.cpp -o /tmp/kap-game && /tmp/kap-game
 g++ -std=c++17 -Itest/host -Isrc test/host/button.cpp src/Button.cpp -o /tmp/kap-button && /tmp/kap-button
 ```

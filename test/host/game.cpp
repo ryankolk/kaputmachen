@@ -1,9 +1,12 @@
 #include "gamemodes/KaputtMachen.h"
+#include "gamemodes/BierKwartier.h"
 #include "gamemodes/Crash.h"
 
 unsigned long now = 0;
 int landing = 0;
 int crashRow = 0;
+int randomLowerBounds[16] = {};
+int randomLowerBoundCount = 0;
 
 void spin(KaputtMachen &game, int index)
 {
@@ -138,7 +141,7 @@ void testCrash()
   lights.check(0, 0);
   assert(!lights.red[0][0]);
 
-  landing = 1;
+  landing = 99;
   crashRow = 13;
   game.handlePress();
   now += 1499;
@@ -157,9 +160,10 @@ void testCrash()
   }
   lights.check(2, 0);
 
-  // Exhaust the six possible draws, including a skipped final frame.
-  for (landing = 0; landing < 6; ++landing)
+  // Check safe and crashing draws, including a skipped final frame.
+  for (int sample = 0; sample < 6; ++sample)
   {
+    landing = sample == 0 ? 0 : 17;
     crashRow = 17;
     game.handlePress();
     now += 9000;
@@ -192,6 +196,56 @@ void testCrash()
   }
 }
 
+void testCrashRoundUpToggle()
+{
+  LightDriver lights;
+  Crash game(false);
+  game.lightDriver = &lights;
+  landing = 99;
+  crashRow = 13;
+  game.handlePress();
+  now += 1500;
+  game.handleLongPress();
+
+  for (int led = 0; led < 14; ++led)
+    assert(lights.red[0][led] == 255);
+  for (int led = 0; led < 14; ++led)
+  {
+    const int row = led < 8 ? led : 14 - led;
+    assert(lights.red[1][led] == (8 + row < 12 ? 255 : 0));
+  }
+  lights.check(2, 0);
+
+  now += 450;
+  game.update();
+  assert(lights.red[1][10] == 255);
+  now += 450;
+  game.update();
+  assert(lights.red[1][10] == 0);
+}
+
+void testCrashSixChance()
+{
+  LightDriver safeLights;
+  Crash guaranteedSix(true, 100);
+  guaranteedSix.lightDriver = &safeLights;
+  landing = 99;
+  guaranteedSix.handlePress();
+  now += 9000;
+  guaranteedSix.update();
+  safeLights.check(5, 14);
+
+  LightDriver crashLights;
+  Crash noSix(true, 0);
+  noSix.lightDriver = &crashLights;
+  landing = 0;
+  crashRow = 13;
+  noSix.handlePress();
+  now += 1500;
+  noSix.handleLongPress();
+  assert(crashLights.red[1][0] == 255);
+}
+
 void testCrashWinCompletesFadeOnTime()
 {
   LightDriver lights;
@@ -212,10 +266,40 @@ void testCrashWinCompletesFadeOnTime()
   lights.check(5, 14);
 }
 
+void testBierKwartierMinimumRoll()
+{
+  LightDriver lights;
+  BierKwartier game(4);
+  game.lightDriver = &lights;
+  crashRow = 2;
+  randomLowerBoundCount = 0;
+  now = 0;
+
+  game.handleShortPress();
+  game.update();
+
+  assert(randomLowerBoundCount == 2);
+  assert(randomLowerBounds[0] == 4);
+
+  game.update();
+  for (int ring = 0; ring < 4; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == 255 && lights.blue[ring][led] == 255);
+
+  now += 100;
+  game.update();
+  for (int ring = 0; ring < 4; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == 255 && lights.blue[ring][led] == 255);
+}
+
 int main()
 {
   testKaputtMachen();
   testKaputtMachenFullRingSpin();
   testCrash();
+  testCrashRoundUpToggle();
+  testCrashSixChance();
   testCrashWinCompletesFadeOnTime();
+  testBierKwartierMinimumRoll();
 }

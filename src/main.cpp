@@ -23,9 +23,9 @@ void startGame()
   // Switch only between frames, never inside an async HTTP callback.
   gameRestartRequested = false;
   if (gamemode == 1)
-    game.reset(new BierKwartier());
+    game.reset(new BierKwartier(bierMinRoll - 1));
   else if (gamemode == crashMode)
-    game.reset(new Crash());
+    game.reset(new Crash(crashRoundUp, crashSixChance));
   else
     game.reset(new KaputtMachen(gamemode == levelMode ? levels : 1, enabledSegments));
   game->setLightDriver(lights);
@@ -77,6 +77,13 @@ void setup()
   levels = prefs.getUInt("levels", defaultLevels);
   if (levels < 1 || levels > PIXELSPERSEGMENT)
     levels = defaultLevels;
+  bierMinRoll = prefs.getUInt("bierMinRoll", defaultBierMinRoll);
+  if (bierMinRoll < 1 || bierMinRoll > NUMSEGMENTS)
+    bierMinRoll = defaultBierMinRoll;
+  crashRoundUp = prefs.getUInt("crashRoundUp", 1) != 0;
+  crashSixChance = prefs.getUInt("crashSixChance", defaultCrashSixChance);
+  if (crashSixChance > 100)
+    crashSixChance = defaultCrashSixChance;
   primaryR = prefs.getUInt("primaryR", 255);
   primaryG = prefs.getUInt("primaryG", 255);
   primaryB = prefs.getUInt("primaryB", 0);

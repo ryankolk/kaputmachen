@@ -36,8 +36,13 @@ typedef struct Segment
 constexpr unsigned int levelMode = 2;
 constexpr unsigned int crashMode = 3;
 constexpr unsigned int defaultLevels = 3;
+constexpr unsigned int defaultBierMinRoll = 1;
+constexpr unsigned int defaultCrashSixChance = 17;
 GLOBAL unsigned int gamemode _INIT(0);
 GLOBAL unsigned int levels _INIT(defaultLevels);
+GLOBAL unsigned int bierMinRoll _INIT(defaultBierMinRoll);
+GLOBAL bool crashRoundUp _INIT(true);
+GLOBAL unsigned int crashSixChance _INIT(defaultCrashSixChance);
 GLOBAL bool gameRestartRequested _INIT(false);
 
 GLOBAL Preferences prefs;

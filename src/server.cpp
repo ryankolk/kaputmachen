@@ -187,11 +187,22 @@ void initServer()
     const bool hasSegments = root.containsKey("enabledSegments");
     const unsigned int segments = root["enabledSegments"] | enabledSegments;
     const bool hasLevels = root.containsKey("levels");
+    const bool hasBierMinRoll = root.containsKey("bierMinRoll");
+    const bool hasCrashRoundUp = root.containsKey("crashRoundUp");
+    const bool hasCrashSixChance = root.containsKey("crashSixChance");
     const unsigned int mode = root["gamemode"] | gamemode;
     const unsigned int target = root["levels"] | levels;
+    const unsigned int requestedBierMinRoll = root["bierMinRoll"] | bierMinRoll;
+    const bool requestedCrashRoundUp = root["crashRoundUp"] | crashRoundUp;
+    const unsigned int requestedCrashSixChance = root["crashSixChance"] | crashSixChance;
     if ((hasMode && (!root["gamemode"].is<unsigned int>() || mode > crashMode)) ||
         (hasSegments && (!root["enabledSegments"].is<unsigned int>() || !segments || segments > allSegments)) ||
-        (hasLevels && (!root["levels"].is<unsigned int>() || target < 1 || target > PIXELSPERSEGMENT))) {
+        (hasLevels && (!root["levels"].is<unsigned int>() || target < 1 || target > PIXELSPERSEGMENT)) ||
+        (hasBierMinRoll && (!root["bierMinRoll"].is<unsigned int>() ||
+                            requestedBierMinRoll < 1 || requestedBierMinRoll > NUMSEGMENTS)) ||
+        (hasCrashRoundUp && !root["crashRoundUp"].is<bool>()) ||
+        (hasCrashSixChance && (!root["crashSixChance"].is<unsigned int>() ||
+                               requestedCrashSixChance > 100))) {
       releaseJSONBufferLock();
       request->send(400, "application/json", F("{\"error\":\"Invalid game settings\"}"));
       return;
@@ -232,12 +243,29 @@ void initServer()
       levels = target;
       prefs.putUInt("levels", levels);
     }
+    const bool bierMinRollChanged = requestedBierMinRoll != bierMinRoll;
+    if (bierMinRollChanged) {
+      bierMinRoll = requestedBierMinRoll;
+      prefs.putUInt("bierMinRoll", bierMinRoll);
+    }
+    const bool crashRoundUpChanged = requestedCrashRoundUp != crashRoundUp;
+    if (crashRoundUpChanged) {
+      crashRoundUp = requestedCrashRoundUp;
+      prefs.putUInt("crashRoundUp", crashRoundUp ? 1 : 0);
+    }
+    const bool crashSixChanceChanged = requestedCrashSixChance != crashSixChance;
+    if (crashSixChanceChanged) {
+      crashSixChance = requestedCrashSixChance;
+      prefs.putUInt("crashSixChance", crashSixChance);
+    }
     if (mode != gamemode) {
       gamemode = mode;
       prefs.putUInt("gamemode", gamemode);
     }
     if (hasMode || (levelsChanged && mode == levelMode) ||
-        (segmentsChanged && (mode == 0 || mode == levelMode)))
+        (segmentsChanged && (mode == 0 || mode == levelMode)) ||
+        (bierMinRollChanged && mode == 1) ||
+        ((crashRoundUpChanged || crashSixChanceChanged) && mode == crashMode))
       gameRestartRequested = true;
     releaseJSONBufferLock();
     request->send(200, "application/json", F("{\"success\":true}")); }, JSON_BUFFER_SIZE);

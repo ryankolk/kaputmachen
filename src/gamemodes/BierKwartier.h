@@ -6,6 +6,8 @@
 class BierKwartier : public GameMode
 {
 public:
+  explicit BierKwartier(int minimumThrow = 0) : minThrow(minimumThrow) {}
+
   void handleShortPress();
 
   void handleLongPress();
@@ -22,7 +24,7 @@ private:
     END
   };
 
-  const int minThrow = 0;
+  const int minThrow;
 
   unsigned long timerStart = 0;
   unsigned long timerTime = 900000; // 900000; // 15 minutes
@@ -36,6 +38,7 @@ private:
   const int initialDelay = 200; // Initial delay in milliseconds
   int currentDelay = initialDelay;
   unsigned int currentSegment = 0;
+  unsigned int rollLength = 0;
   unsigned int fade = 0;
   int segs[NUMSEGMENTS] = {0, 0, 0, 0, 0, 0};
 

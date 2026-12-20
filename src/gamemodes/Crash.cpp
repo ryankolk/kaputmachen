@@ -2,9 +2,9 @@
 
 void Crash::handlePress()
 {
-  // One safe draw in six. Every other round ends before the last row.
   won = false;
-  crashAt = random(6) == 0 ? full + 1 : random(2, full + 1);
+  lost = false;
+  crashAt = random(100) < sixChance ? full + 1 : random(2, full + 1);
   started = millis();
   running = true;
   displayed = 0;
@@ -16,6 +16,12 @@ void Crash::update()
   if (won)
   {
     lightDriver->cycleAllSegments(secondaryR, secondaryG, secondaryB);
+    return;
+  }
+  if (lost)
+  {
+    if (!roundUpCrashRing)
+      updateLostPulse();
     return;
   }
   advance(false);
@@ -36,7 +42,11 @@ void Crash::advance(bool released)
 
   if (crashed)
   {
-    displayed = ((crashAt + rows - 1) / rows) * rows;
+    displayed = roundUpCrashRing
+                    ? ((crashAt + rows - 1) / rows) * rows
+                    : crashAt - 1;
+    lost = true;
+    lostAt = currentMillis;
   }
   else
   {
@@ -45,6 +55,12 @@ void Crash::advance(bool released)
   won = !crashed && reached >= full;
   if (!running && !crashed)
     displayed -= displayed % rows;
+
+  if (crashed && !roundUpCrashRing)
+  {
+    updateLostPulse(true);
+    return;
+  }
 
   const unsigned int currentRow = reached - 1;
   const unsigned int completeRows = running ? currentRow : displayed;
@@ -61,11 +77,13 @@ void Crash::advance(bool released)
       // Overlap the final safe row's fade to preserve the original win time.
       const bool fadingLastSafeRow = running && crashAt > full &&
                                      reached == full - 1 && position == full - 1;
-      if (crashed && ring <= crashRing)
+      if (crashed && roundUpCrashRing && ring <= crashRing)
         lightDriver->setColor(ring, led, 255, 0, 0);
       else if (position < completeRows)
       {
-        if (running)
+        if (crashed)
+          lightDriver->setColor(ring, led, 255, 0, 0);
+        else if (running)
           lightDriver->setColor(ring, led, primaryR, primaryG, primaryB);
         else
           lightDriver->setColor(ring, led, secondaryR, secondaryG, secondaryB);
@@ -77,6 +95,32 @@ void Crash::advance(bool released)
                               primaryG * fadeBrightness / 255,
                               primaryB * fadeBrightness / 255);
       }
+    }
+  }
+  lightDriver->update();
+  lastFrameAt = currentMillis;
+}
+
+void Crash::updateLostPulse(bool force)
+{
+  const unsigned long currentMillis = millis();
+  if (!force && currentMillis - lastFrameAt < frameMs)
+    return;
+
+  const unsigned long phase = (currentMillis - lostAt) % pulseCycleMs;
+  const unsigned long halfCycle = pulseCycleMs / 2;
+  const unsigned long ramp = phase <= halfCycle ? phase : pulseCycleMs - phase;
+  const int pulseBrightness = pulseMinimum + (255 - pulseMinimum) * ramp / halfCycle;
+
+  lightDriver->clearBuffer();
+  for (unsigned int ring = 0; ring < NUMSEGMENTS; ++ring)
+  {
+    for (unsigned int led = 0; led < PIXELSPERSEGMENT; ++led)
+    {
+      const unsigned int row = led < rows ? led : PIXELSPERSEGMENT - led;
+      const unsigned int position = ring * rows + row;
+      const int brightness = position < displayed ? 255 : pulseBrightness;
+      lightDriver->setColor(ring, led, brightness, 0, 0);
     }
   }
   lightDriver->update();

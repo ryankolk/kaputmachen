@@ -51,22 +51,40 @@ function Card({
   start,
   levels,
   enabledSegments,
+  minRoll: minRollProp,
+  crashRoundUp: crashRoundUpProp,
+  crashSixChance: crashSixChanceProp,
 }: {
   title: string;
   content: string;
   Icon: JSX.Element;
   selected: boolean;
-  start: (levels?: number, enabledSegments?: number) => void;
+  start: (
+    levels?: number,
+    enabledSegments?: number,
+    minRoll?: number,
+    crashRoundUp?: boolean,
+    crashSixChance?: number
+  ) => void;
   enabledSegments?: number;
   levels?: number;
+  minRoll?: number;
+  crashRoundUp?: boolean;
+  crashSixChance?: number;
 }) {
   const [target, setTarget] = useState(levels);
   const [mask, setMask] = useState(enabledSegments ?? 63);
+  const [minRoll, setMinRoll] = useState(minRollProp ?? 1);
+  const [roundUpCrashRing, setRoundUpCrashRing] = useState(crashRoundUpProp ?? true);
+  const [sixChance, setSixChance] = useState(crashSixChanceProp ?? 17);
   return (
     <Dialog onOpenChange={(open) => {
       if (open) {
         setTarget(levels);
         setMask(enabledSegments ?? 63);
+        setMinRoll(minRollProp ?? 1);
+        setRoundUpCrashRing(crashRoundUpProp ?? true);
+        setSixChance(crashSixChanceProp ?? 17);
       }
     }}>
       <DialogTrigger asChild>
@@ -104,21 +122,29 @@ function Card({
             </select>
           </label>
         )}
-        {enabledSegments !== undefined && (
+        {(enabledSegments !== undefined || minRollProp !== undefined) && (
           <fieldset>
-            <legend className="mb-2 font-medium">Actieve glazen</legend>
+            <legend className="mb-2 font-medium">
+              {minRollProp !== undefined ? "Minimale worp" : "Actieve glazen"}
+            </legend>
             <div className="grid grid-cols-6 gap-2">
               {Array.from({ length: 6 }, (_, index) => {
                 const bit = 1 << index;
-                const active = Boolean(mask & bit);
+                const active = minRollProp !== undefined
+                  ? index + 1 >= minRoll
+                  : Boolean(mask & bit);
                 return (
                   <button
                     key={index}
                     type="button"
-                    aria-label={`Glas ${index + 1}`}
+                    aria-label={minRollProp !== undefined
+                      ? `Worp vanaf ${index + 1}`
+                      : `Glas ${index + 1}`}
                     aria-pressed={active}
-                    disabled={mask === bit}
-                    onClick={() => setMask(mask ^ bit)}
+                    disabled={minRollProp === undefined && mask === bit}
+                    onClick={() => minRollProp !== undefined
+                      ? setMinRoll(index + 1)
+                      : setMask(mask ^ bit)}
                     className={cn(
                       "h-11 rounded-lg border font-bold",
                       active ? "bg-[#0F5F79] border-cyan-300" : "border-gray-600 text-gray-400 line-through"
@@ -130,15 +156,56 @@ function Card({
               })}
             </div>
             <p className="mt-3 text-sm text-gray-300">
-              Kies minimaal één glas. Een vol glas dat wordt geraakt, maakt
-              zich leeg en draait tot de volgende druk op de spelknop; die start
-              de volgende ronde.
-              Houd de knop één seconde ingedrukt en laat los om alles te resetten.
+              {minRollProp !== undefined
+                ? "Kies het laagste nummer dat mag worden gegooid. Dit nummer en alle hogere nummers blijven actief."
+                : <>Kies minimaal één glas. Een vol glas dat wordt geraakt, maakt
+                    zich leeg en draait tot de volgende druk op de spelknop; die start
+                    de volgende ronde.
+                    Houd de knop één seconde ingedrukt en laat los om alles te resetten.</>}
             </p>
           </fieldset>
         )}
+        {crashRoundUpProp !== undefined && crashSixChanceProp !== undefined && (
+          <fieldset className="space-y-4">
+            <legend className="mb-2 font-medium">Crashinstellingen</legend>
+            <label className="flex items-center justify-between gap-4">
+              <span>Alles of niets</span>
+              <input
+                type="checkbox"
+                className="size-5 accent-[#188FB6]"
+                checked={!roundUpCrashRing}
+                onChange={(event) => setRoundUpCrashRing(!event.target.checked)}
+              />
+            </label>
+            <p className="-mt-2 text-sm text-gray-300">
+              Aan: bereikte rijen blijven rood en de rest pulseert rood. Uit:
+              de cirkel waarin je crasht wordt volledig rood.
+            </p>
+            <div>
+              <div className="mb-1 flex justify-between gap-4">
+                <label htmlFor="crash-six-chance">Kans op een zes</label>
+                <span>{sixChance}%</span>
+              </div>
+              <input
+                id="crash-six-chance"
+                type="range"
+                className="w-full accent-[#188FB6]"
+                min={0}
+                max={100}
+                step={1}
+                value={sixChance}
+                onChange={(event) => setSixChance(Number(event.target.value))}
+              />
+              <p className="mt-1 text-sm text-gray-300">
+                Als er geen zes valt, crasht het spel op een willekeurige rij.
+              </p>
+            </div>
+          </fieldset>
+        )}
         <DialogClose asChild>
-          <Button onClick={() => start(target ?? levels, mask)}>Begin!</Button>
+          <Button onClick={() => start(target ?? levels, mask, minRoll, roundUpCrashRing, sixChance)}>
+            Begin!
+          </Button>
         </DialogClose>
       </DialogContent>
     </Dialog>
@@ -293,6 +360,9 @@ function App() {
 
   const [enabledSegments, setEnabledSegments] = useState(63);
   const [levels, setLevels] = useState(3);
+  const [bierMinRoll, setBierMinRoll] = useState(1);
+  const [crashRoundUp, setCrashRoundUp] = useState(true);
+  const [crashSixChance, setCrashSixChance] = useState(17);
   const [activeGamemode, setActiveGamemode] = useState<number>(-1);
 
   useEffect(() => {
@@ -319,6 +389,9 @@ function App() {
             gamemode: number;
             levels: number;
             enabledSegments: number;
+            bierMinRoll?: number;
+            crashRoundUp?: boolean;
+            crashSixChance?: number;
           };
         };
         if (json.state) {
@@ -347,6 +420,9 @@ function App() {
 
           setEnabledSegments(json.state.enabledSegments ?? 63);
           setLevels(json.state.levels ?? 3);
+          setBierMinRoll(json.state.bierMinRoll ?? 1);
+          setCrashRoundUp(json.state.crashRoundUp ?? true);
+          setCrashSixChance(json.state.crashSixChance ?? 17);
           setActiveGamemode(json.state.gamemode);
         }
       }
@@ -374,12 +450,22 @@ function App() {
     });
   };
 
-  const handleStartGame = (id: number, levels?: number, enabledSegments?: number) => {
+  const handleStartGame = (
+    id: number,
+    levels?: number,
+    enabledSegments?: number,
+    bierMinRoll?: number,
+    crashRoundUp?: boolean,
+    crashSixChance?: number
+  ) => {
     // Start the game with the given id
     requestJson({
       gamemode: id,
       levels,
       enabledSegments,
+      bierMinRoll,
+      crashRoundUp,
+      crashSixChance,
     });
   };
 
@@ -473,14 +559,18 @@ function App() {
           content="Houd de knop ingedrukt en laat los vóór de crash. Alleen volle ringen tellen. Rood betekent verloren."
           Icon={<Gauge size={48} />}
           selected={activeGamemode === 3}
-          start={() => handleStartGame(3)}
+          crashRoundUp={crashRoundUp}
+          crashSixChance={crashSixChance}
+          start={(_, __, ___, roundUp, sixChance) =>
+            handleStartGame(3, undefined, undefined, undefined, roundUp, sixChance)}
         />
         <Card
           title="Bier Kwartier"
           content="Dobbel en drink het aantal bier voordat het kwartier om is."
           Icon={<Alarm />}
           selected={activeGamemode === 1}
-          start={() => handleStartGame(1)}
+          minRoll={bierMinRoll}
+          start={(_, __, minRoll) => handleStartGame(1, undefined, undefined, minRoll)}
         />
       </div>
       <div className="fixed bottom-0 left-0 right-0 bg-[#21252A] p-4 text-white grid grid-cols-6 gap-4">
