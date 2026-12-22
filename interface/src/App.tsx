@@ -1,4 +1,4 @@
-import { Gauge } from "lucide-react";
+import { Gauge, Layers } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useEffect, useState } from "react";
@@ -54,6 +54,8 @@ function Card({
   minRoll: minRollProp,
   crashRoundUp: crashRoundUpProp,
   crashSixChance: crashSixChanceProp,
+  stackStartInterval: stackStartIntervalProp,
+  stackSpeedIncrease: stackSpeedIncreaseProp,
 }: {
   title: string;
   content: string;
@@ -64,19 +66,25 @@ function Card({
     enabledSegments?: number,
     minRoll?: number,
     crashRoundUp?: boolean,
-    crashSixChance?: number
+    crashSixChance?: number,
+    stackStartInterval?: number,
+    stackSpeedIncrease?: number
   ) => void;
   enabledSegments?: number;
   levels?: number;
   minRoll?: number;
   crashRoundUp?: boolean;
   crashSixChance?: number;
+  stackStartInterval?: number;
+  stackSpeedIncrease?: number;
 }) {
   const [target, setTarget] = useState(levels);
   const [mask, setMask] = useState(enabledSegments ?? 63);
   const [minRoll, setMinRoll] = useState(minRollProp ?? 1);
   const [roundUpCrashRing, setRoundUpCrashRing] = useState(crashRoundUpProp ?? true);
   const [sixChance, setSixChance] = useState(crashSixChanceProp ?? 17);
+  const [stackStartInterval, setStackStartInterval] = useState(stackStartIntervalProp ?? 300);
+  const [stackSpeedIncrease, setStackSpeedIncrease] = useState(stackSpeedIncreaseProp ?? 20);
   return (
     <Dialog onOpenChange={(open) => {
       if (open) {
@@ -85,6 +93,8 @@ function Card({
         setMinRoll(minRollProp ?? 1);
         setRoundUpCrashRing(crashRoundUpProp ?? true);
         setSixChance(crashSixChanceProp ?? 17);
+        setStackStartInterval(stackStartIntervalProp ?? 300);
+        setStackSpeedIncrease(stackSpeedIncreaseProp ?? 20);
       }
     }}>
       <DialogTrigger asChild>
@@ -202,8 +212,49 @@ function Card({
             </div>
           </fieldset>
         )}
+        {stackStartIntervalProp !== undefined && stackSpeedIncreaseProp !== undefined && (
+          <fieldset className="space-y-4">
+            <legend className="mb-2 font-medium">Snelheidsinstellingen</legend>
+            <div>
+              <div className="mb-1 flex justify-between gap-4">
+                <label htmlFor="stack-start-interval">Startsnelheid</label>
+                <span>{stackStartInterval} ms per stap</span>
+              </div>
+              <input
+                id="stack-start-interval"
+                type="range"
+                className="w-full accent-[#188FB6]"
+                min={100}
+                max={1000}
+                step={25}
+                value={stackStartInterval}
+                onChange={(event) => setStackStartInterval(Number(event.target.value))}
+              />
+            </div>
+            <div>
+              <div className="mb-1 flex justify-between gap-4">
+                <label htmlFor="stack-speed-increase">Versnelling per ronde</label>
+                <span>{stackSpeedIncrease}%</span>
+              </div>
+              <input
+                id="stack-speed-increase"
+                type="range"
+                className="w-full accent-[#188FB6]"
+                min={5}
+                max={100}
+                step={5}
+                value={stackSpeedIncrease}
+                onChange={(event) => setStackSpeedIncrease(Number(event.target.value))}
+              />
+            </div>
+            <p className="-mt-2 text-sm text-gray-300">
+              Elke volgende ronde beweegt de groep dit percentage sneller dan
+              de vorige ronde.
+            </p>
+          </fieldset>
+        )}
         <DialogClose asChild>
-          <Button onClick={() => start(target ?? levels, mask, minRoll, roundUpCrashRing, sixChance)}>
+          <Button onClick={() => start(target ?? levels, mask, minRoll, roundUpCrashRing, sixChance, stackStartInterval, stackSpeedIncrease)}>
             Begin!
           </Button>
         </DialogClose>
@@ -363,6 +414,8 @@ function App() {
   const [bierMinRoll, setBierMinRoll] = useState(1);
   const [crashRoundUp, setCrashRoundUp] = useState(true);
   const [crashSixChance, setCrashSixChance] = useState(17);
+  const [stackStartInterval, setStackStartInterval] = useState(300);
+  const [stackSpeedIncrease, setStackSpeedIncrease] = useState(20);
   const [activeGamemode, setActiveGamemode] = useState<number>(-1);
 
   useEffect(() => {
@@ -392,6 +445,8 @@ function App() {
             bierMinRoll?: number;
             crashRoundUp?: boolean;
             crashSixChance?: number;
+            stackStartInterval?: number;
+            stackSpeedIncrease?: number;
           };
         };
         if (json.state) {
@@ -423,6 +478,8 @@ function App() {
           setBierMinRoll(json.state.bierMinRoll ?? 1);
           setCrashRoundUp(json.state.crashRoundUp ?? true);
           setCrashSixChance(json.state.crashSixChance ?? 17);
+          setStackStartInterval(json.state.stackStartInterval ?? 300);
+          setStackSpeedIncrease(json.state.stackSpeedIncrease ?? 20);
           setActiveGamemode(json.state.gamemode);
         }
       }
@@ -456,7 +513,9 @@ function App() {
     enabledSegments?: number,
     bierMinRoll?: number,
     crashRoundUp?: boolean,
-    crashSixChance?: number
+    crashSixChance?: number,
+    stackStartInterval?: number,
+    stackSpeedIncrease?: number
   ) => {
     // Start the game with the given id
     requestJson({
@@ -466,6 +525,8 @@ function App() {
       bierMinRoll,
       crashRoundUp,
       crashSixChance,
+      stackStartInterval,
+      stackSpeedIncrease,
     });
   };
 
@@ -571,6 +632,16 @@ function App() {
           selected={activeGamemode === 1}
           minRoll={bierMinRoll}
           start={(_, __, minRoll) => handleStartGame(1, undefined, undefined, minRoll)}
+        />
+        <Card
+          title="Stapel"
+          content="Stapel drie bewegende cirkels op de vorige laag. Alleen overlappende cirkels blijven staan. Houd lang ingedrukt om opnieuw te beginnen."
+          Icon={<Layers size={48} />}
+          selected={activeGamemode === 4}
+          stackStartInterval={stackStartInterval}
+          stackSpeedIncrease={stackSpeedIncrease}
+          start={(_, __, ___, ____, _____, startInterval, speedIncrease) =>
+            handleStartGame(4, undefined, undefined, undefined, undefined, undefined, startInterval, speedIncrease)}
         />
       </div>
       <div className="fixed bottom-0 left-0 right-0 bg-[#21252A] p-4 text-white grid grid-cols-6 gap-4">

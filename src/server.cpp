@@ -190,19 +190,29 @@ void initServer()
     const bool hasBierMinRoll = root.containsKey("bierMinRoll");
     const bool hasCrashRoundUp = root.containsKey("crashRoundUp");
     const bool hasCrashSixChance = root.containsKey("crashSixChance");
+    const bool hasStackStartInterval = root.containsKey("stackStartInterval");
+    const bool hasStackSpeedIncrease = root.containsKey("stackSpeedIncrease");
     const unsigned int mode = root["gamemode"] | gamemode;
     const unsigned int target = root["levels"] | levels;
     const unsigned int requestedBierMinRoll = root["bierMinRoll"] | bierMinRoll;
     const bool requestedCrashRoundUp = root["crashRoundUp"] | crashRoundUp;
     const unsigned int requestedCrashSixChance = root["crashSixChance"] | crashSixChance;
-    if ((hasMode && (!root["gamemode"].is<unsigned int>() || mode > crashMode)) ||
+    const unsigned int requestedStackStartInterval = root["stackStartInterval"] | stackStartInterval;
+    const unsigned int requestedStackSpeedIncrease = root["stackSpeedIncrease"] | stackSpeedIncrease;
+    if ((hasMode && (!root["gamemode"].is<unsigned int>() || mode > stackMode)) ||
         (hasSegments && (!root["enabledSegments"].is<unsigned int>() || !segments || segments > allSegments)) ||
         (hasLevels && (!root["levels"].is<unsigned int>() || target < 1 || target > PIXELSPERSEGMENT)) ||
         (hasBierMinRoll && (!root["bierMinRoll"].is<unsigned int>() ||
                             requestedBierMinRoll < 1 || requestedBierMinRoll > NUMSEGMENTS)) ||
         (hasCrashRoundUp && !root["crashRoundUp"].is<bool>()) ||
         (hasCrashSixChance && (!root["crashSixChance"].is<unsigned int>() ||
-                               requestedCrashSixChance > 100))) {
+                               requestedCrashSixChance > 100)) ||
+        (hasStackStartInterval && (!root["stackStartInterval"].is<unsigned int>() ||
+                                   requestedStackStartInterval < 100 ||
+                                   requestedStackStartInterval > 1000)) ||
+        (hasStackSpeedIncrease && (!root["stackSpeedIncrease"].is<unsigned int>() ||
+                                   requestedStackSpeedIncrease < 5 ||
+                                   requestedStackSpeedIncrease > 100))) {
       releaseJSONBufferLock();
       request->send(400, "application/json", F("{\"error\":\"Invalid game settings\"}"));
       return;
@@ -258,6 +268,16 @@ void initServer()
       crashSixChance = requestedCrashSixChance;
       prefs.putUInt("crashSixChance", crashSixChance);
     }
+    const bool stackStartIntervalChanged = requestedStackStartInterval != stackStartInterval;
+    if (stackStartIntervalChanged) {
+      stackStartInterval = requestedStackStartInterval;
+      prefs.putUInt("stackStartInterval", stackStartInterval);
+    }
+    const bool stackSpeedIncreaseChanged = requestedStackSpeedIncrease != stackSpeedIncrease;
+    if (stackSpeedIncreaseChanged) {
+      stackSpeedIncrease = requestedStackSpeedIncrease;
+      prefs.putUInt("stackSpeedIncrease", stackSpeedIncrease);
+    }
     if (mode != gamemode) {
       gamemode = mode;
       prefs.putUInt("gamemode", gamemode);
@@ -265,7 +285,8 @@ void initServer()
     if (hasMode || (levelsChanged && mode == levelMode) ||
         (segmentsChanged && (mode == 0 || mode == levelMode)) ||
         (bierMinRollChanged && mode == 1) ||
-        ((crashRoundUpChanged || crashSixChanceChanged) && mode == crashMode))
+        ((crashRoundUpChanged || crashSixChanceChanged) && mode == crashMode) ||
+        ((stackStartIntervalChanged || stackSpeedIncreaseChanged) && mode == stackMode))
       gameRestartRequested = true;
     releaseJSONBufferLock();
     request->send(200, "application/json", F("{\"success\":true}")); }, JSON_BUFFER_SIZE);

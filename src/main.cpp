@@ -7,6 +7,7 @@
 #include "gamemodes/KaputtMachen.h"
 #include "gamemodes/BierKwartier.h"
 #include "gamemodes/Crash.h"
+#include "gamemodes/Stack.h"
 
 namespace
 {
@@ -26,6 +27,8 @@ void startGame()
     game.reset(new BierKwartier(bierMinRoll - 1));
   else if (gamemode == crashMode)
     game.reset(new Crash(crashRoundUp, crashSixChance));
+  else if (gamemode == stackMode)
+    game.reset(new Stack(stackStartInterval, stackSpeedIncrease));
   else
     game.reset(new KaputtMachen(gamemode == levelMode ? levels : 1, enabledSegments));
   game->setLightDriver(lights);
@@ -69,7 +72,7 @@ void setup()
 
   prefs.begin("kaputtmachen", false);
   gamemode = prefs.getUInt("gamemode", 0);
-  if (gamemode > crashMode)
+  if (gamemode > stackMode)
     gamemode = 0;
   enabledSegments = prefs.getUInt("enabledSegments", allSegments);
   if (!enabledSegments || enabledSegments > allSegments)
@@ -84,6 +87,12 @@ void setup()
   crashSixChance = prefs.getUInt("crashSixChance", defaultCrashSixChance);
   if (crashSixChance > 100)
     crashSixChance = defaultCrashSixChance;
+  stackStartInterval = prefs.getUInt("stackStartInterval", defaultStackStartInterval);
+  if (stackStartInterval < 100 || stackStartInterval > 1000)
+    stackStartInterval = defaultStackStartInterval;
+  stackSpeedIncrease = prefs.getUInt("stackSpeedIncrease", defaultStackSpeedIncrease);
+  if (stackSpeedIncrease < 5 || stackSpeedIncrease > 100)
+    stackSpeedIncrease = defaultStackSpeedIncrease;
   primaryR = prefs.getUInt("primaryR", 255);
   primaryG = prefs.getUInt("primaryG", 255);
   primaryB = prefs.getUInt("primaryB", 0);

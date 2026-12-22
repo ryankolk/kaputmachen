@@ -564,6 +564,8 @@ void serializeState(JsonObject root)
   root["bierMinRoll"] = bierMinRoll;
   root["crashRoundUp"] = crashRoundUp;
   root["crashSixChance"] = crashSixChance;
+  root["stackStartInterval"] = stackStartInterval;
+  root["stackSpeedIncrease"] = stackSpeedIncrease;
   // if (includeBri) {
   //   root["on"] = (bri > 0);
   //   root["bri"] = briLast;

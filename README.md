@@ -29,10 +29,30 @@ the failing ring rounds up to a full ring in red; later rings stay dark.
 Reaching the top safely banks all six rings and starts their traveling-light
 animation. Press again to start another round.
 
+## Stack
+
+Three adjacent circles move across the six rings. Press the game button to
+freeze them as a layer; each next layer keeps only circles overlapping the
+previous layer. Overlapping circles interleave primary and secondary colors
+LED by LED to distinguish the two layers.
+The group gets faster each round. After a placement, feedback waits for the
+next button press. On a partial hit, matches stay split, missed moving
+circles pulse red, and unmatched circles from the previous layer pulse
+secondary; all others are off. A perfect hit flashes the secondary half of
+each matched circle.
+Press again to start the next round. If no circles overlap, the end display
+keeps the previous layer primary, pulses the failed placement red, and turns
+all other circles solid red. Press to restart. Holding the button for at least
+one second and releasing also resets the game.
+
+The app's **Stapel** settings control the starting step interval
+(`stackStartInterval`, 100–1000 ms, default 300) and how much faster each round
+gets (`stackSpeedIncrease`, 5–100%, default 20).
+
 ## Game settings
 
 POST JSON to `/json/si`. Modes are Kaputmachen (0 for one hit per ring, 2 for
-multiple hits), Bier Kwartier (1) and Crash (3). For example,
+multiple hits), Bier Kwartier (1), Crash (3), and Stack (4). For example,
 `{"gamemode":2,"levels":3,"enabledSegments":37}` starts Kaputmachen with
 three hits per ring and glasses 1, 3 and 6. The lowest bit represents glass 1.
 Values from 1 to 63 are valid. Bier Kwartier and Crash always use all rings.
@@ -48,8 +68,9 @@ still chosen randomly.
 ## OTA and recovery
 
 For the first upgrade, connect to the existing hotspot and run
-`pio run -e ota -t upload`. This uses the bundled interface and needs no
-filesystem upload. Button recovery becomes available after this upgrade.
+`pio run -e ota_build -t upload`. This rebuilds and embeds the interface and
+needs no filesystem upload. Button recovery becomes available after this
+upgrade.
 
 The normally closed game button connects GPIO13 to ground when released.
 Pressing it opens the contact and the internal pull-up reads HIGH.
@@ -73,5 +94,6 @@ upload firmware. Use a trusted environment.
 
 ```sh
 g++ -std=c++17 -Itest/host -Isrc test/host/game.cpp src/gamemodes/KaputtMachen.cpp src/gamemodes/BierKwartier.cpp src/gamemodes/Crash.cpp -o /tmp/kap-game && /tmp/kap-game
+g++ -std=c++17 -Itest/host -Isrc test/host/stack.cpp src/gamemodes/Stack.cpp -o /tmp/kap-stack && /tmp/kap-stack
 g++ -std=c++17 -Itest/host -Isrc test/host/button.cpp src/Button.cpp -o /tmp/kap-button && /tmp/kap-button
 ```
