@@ -36,11 +36,15 @@ typedef struct Segment
 constexpr unsigned int levelMode = 2;
 constexpr unsigned int crashMode = 3;
 constexpr unsigned int stackMode = 4;
+constexpr unsigned int bakOffMode = 5;
 constexpr unsigned int defaultLevels = 3;
 constexpr unsigned int defaultBierMinRoll = 1;
 constexpr unsigned int defaultCrashSixChance = 17;
 constexpr unsigned int defaultStackStartInterval = 300;
 constexpr unsigned int defaultStackSpeedIncrease = 20;
+constexpr unsigned int defaultBakOffTime = 120;
+constexpr unsigned int minBakOffTime = 30;
+constexpr unsigned int maxBakOffTime = 900;
 GLOBAL unsigned int gamemode _INIT(0);
 GLOBAL unsigned int levels _INIT(defaultLevels);
 GLOBAL unsigned int bierMinRoll _INIT(defaultBierMinRoll);
@@ -48,6 +52,7 @@ GLOBAL bool crashRoundUp _INIT(true);
 GLOBAL unsigned int crashSixChance _INIT(defaultCrashSixChance);
 GLOBAL unsigned int stackStartInterval _INIT(defaultStackStartInterval);
 GLOBAL unsigned int stackSpeedIncrease _INIT(defaultStackSpeedIncrease);
+GLOBAL unsigned int bakOffTime _INIT(defaultBakOffTime);
 GLOBAL bool gameRestartRequested _INIT(false);
 
 GLOBAL Preferences prefs;

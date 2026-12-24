@@ -14,6 +14,7 @@ public:
 
 private:
   static constexpr unsigned int initialCircleCount = 3;
+  static constexpr unsigned int maxStages = 18;
   static constexpr unsigned long frameMs = 25;
   static constexpr unsigned long pulseCycleMs = 900;
 
@@ -23,6 +24,7 @@ private:
   unsigned int failedMask = 0;
   unsigned int feedbackMatchedMask = 0;
   unsigned int feedbackMissedMask = 0;
+  unsigned int stagesCleared = 0;
   unsigned int movingCount = initialCircleCount;
   unsigned int movingStart = 0;
   int direction = 1;
@@ -33,6 +35,7 @@ private:
   unsigned long lastFrameAt = 0;
   bool lost = false;
   bool showingFeedback = false;
+  bool showingScore = false;
   bool needsDraw = true;
 
   unsigned int movingMask() const;
@@ -42,4 +45,5 @@ private:
   void resetGame();
   void drawOverlap(unsigned int ring, unsigned int led, unsigned int secondaryBrightness);
   void draw();
+  void drawScore();
 };

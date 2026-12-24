@@ -39,11 +39,27 @@ void Stack::handlePress()
 {
   if (lost)
   {
+    lost = false;
+    showingScore = true;
+    needsDraw = true;
+    draw();
+    return;
+  }
+  if (showingScore)
+  {
     resetGame();
     return;
   }
   if (showingFeedback)
   {
+    if (stagesCleared == maxStages)
+    {
+      showingFeedback = false;
+      showingScore = true;
+      needsDraw = true;
+      draw();
+      return;
+    }
     standingMask = feedbackMatchedMask;
     feedbackMatchedMask = 0;
     feedbackMissedMask = 0;
@@ -64,6 +80,7 @@ void Stack::lockLayer()
   if (standingMask == 0)
   {
     standingMask = moving;
+    stagesCleared = 1;
     startNextRound();
   }
   else
@@ -78,6 +95,7 @@ void Stack::lockLayer()
     }
     else
     {
+      ++stagesCleared;
       feedbackMissedMask = moving & ~previousStandingMask;
       feedbackStarted = millis();
       showingFeedback = true;
@@ -98,6 +116,7 @@ void Stack::resetGame()
   failedMask = 0;
   feedbackMatchedMask = 0;
   feedbackMissedMask = 0;
+  stagesCleared = 0;
   movingCount = initialCircleCount;
   movingStart = 0;
   direction = 1;
@@ -105,6 +124,7 @@ void Stack::resetGame()
   stepStarted = millis();
   lost = false;
   showingFeedback = false;
+  showingScore = false;
   needsDraw = true;
   draw();
 }
@@ -115,6 +135,13 @@ void Stack::update()
   if (showingFeedback)
   {
     if (needsDraw || currentMillis - lastFrameAt >= frameMs)
+      draw();
+    return;
+  }
+
+  if (showingScore)
+  {
+    if (needsDraw)
       draw();
     return;
   }
@@ -154,6 +181,12 @@ void Stack::drawOverlap(unsigned int ring, unsigned int led, unsigned int second
 
 void Stack::draw()
 {
+  if (showingScore)
+  {
+    drawScore();
+    return;
+  }
+
   const unsigned long currentMillis = millis();
   unsigned int pulseBrightness = 255;
   if (lost || showingFeedback)
@@ -218,5 +251,38 @@ void Stack::draw()
   }
   lightDriver->update();
   lastFrameAt = currentMillis;
+  needsDraw = false;
+}
+
+void Stack::drawScore()
+{
+  lightDriver->clearBuffer();
+  for (unsigned int ring = 0; ring < NUMSEGMENTS; ++ring)
+  {
+    for (unsigned int led = 0; led < PIXELSPERSEGMENT; ++led)
+    {
+      const unsigned int stage = ring * 3 + led * 3 / PIXELSPERSEGMENT;
+      const unsigned int brightness = stage < stagesCleared ? 255 : 20;
+      int red = 0;
+      int green = 0;
+      int blue = 0;
+      if (stage < 6)
+        green = 255;
+      else if (stage < 12)
+      {
+        red = 255;
+        green = 96;
+      }
+      else
+        red = 255;
+
+      lightDriver->setColor(ring, led,
+                            red * brightness / 255,
+                            green * brightness / 255,
+                            blue * brightness / 255);
+    }
+  }
+  lightDriver->update();
+  lastFrameAt = millis();
   needsDraw = false;
 }

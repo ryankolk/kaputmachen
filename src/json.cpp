@@ -566,6 +566,7 @@ void serializeState(JsonObject root)
   root["crashSixChance"] = crashSixChance;
   root["stackStartInterval"] = stackStartInterval;
   root["stackSpeedIncrease"] = stackSpeedIncrease;
+  root["bakOffTime"] = bakOffTime;
   // if (includeBri) {
   //   root["on"] = (bri > 0);
   //   root["bri"] = briLast;

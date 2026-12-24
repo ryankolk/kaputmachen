@@ -39,6 +39,11 @@ struct LightDriver
     green[ring][led] = g;
     blue[ring][led] = b;
   }
+  void setColor(int ring, int r, int g, int b)
+  {
+    for (int led = 0; led < 14; ++led)
+      setColor(ring, led, r, g, b);
+  }
   bool cycleSegment(int ring, int r, int g, int b)
   {
     lastCycledRing = ring;

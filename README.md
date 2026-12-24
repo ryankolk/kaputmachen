@@ -49,21 +49,37 @@ The app's **Stapel** settings control the starting step interval
 (`stackStartInterval`, 100–1000 ms, default 300) and how much faster each round
 gets (`stackSpeedIncrease`, 5–100%, default 20).
 
+## Bak-off
+
+Each player has a separate countdown, initially set to 2 minutes per player.
+The six rings alternate primary and secondary colors. Press to randomly choose
+which color starts; the rings spin to that color, then it flashes while the
+other color stays dark. Press again to start its clock. When a player finishes
+their drink, press to pause their clock and start the other player's. If a clock
+runs out, the winner's remaining time stays solid in their color while the rest
+of the board flickers. Hold the button for at least one second and release to
+reset.
+
 ## Game settings
 
 POST JSON to `/json/si`. Modes are Kaputmachen (0 for one hit per ring, 2 for
-multiple hits), Bier Kwartier (1), Crash (3), and Stack (4). For example,
+multiple hits), Bier Kwartier (1), Crash (3), Stack (4), and Bak-off (5). For
+example,
 `{"gamemode":2,"levels":3,"enabledSegments":37}` starts Kaputmachen with
 three hits per ring and glasses 1, 3 and 6. The lowest bit represents glass 1.
 Values from 1 to 63 are valid. Bier Kwartier and Crash always use all rings.
 Bier Kwartier accepts `bierMinRoll` from 1 to 6. The selected number and all
 higher numbers remain possible initial rolls. Lower numbers stay lit and are
 skipped by the roll animation.
+After the 15-minute timer ends, all LEDs pulse red until a long press stops the
+alert.
 Crash accepts `crashRoundUp` (default `true`) to round the failing ring up to
 solid red. The **Alles of niets** option turns this off: reached rows stay
 solid red while the unreached meter pulses red. `crashSixChance` is an integer
 percentage from 0 to 100 (default 17). If a six is not hit, the crash row is
 still chosen randomly.
+Bak-off accepts `bakOffTime` in seconds from 30 to 900; it sets each player's
+clock (default 120).
 
 ## OTA and recovery
 
@@ -93,7 +109,7 @@ upload firmware. Use a trusted environment.
 - Run the host simulations from the project root.
 
 ```sh
-g++ -std=c++17 -Itest/host -Isrc test/host/game.cpp src/gamemodes/KaputtMachen.cpp src/gamemodes/BierKwartier.cpp src/gamemodes/Crash.cpp -o /tmp/kap-game && /tmp/kap-game
+g++ -std=c++17 -Itest/host -Isrc test/host/game.cpp src/gamemodes/KaputtMachen.cpp src/gamemodes/BierKwartier.cpp src/gamemodes/Crash.cpp src/gamemodes/BakOff.cpp -o /tmp/kap-game && /tmp/kap-game
 g++ -std=c++17 -Itest/host -Isrc test/host/stack.cpp src/gamemodes/Stack.cpp -o /tmp/kap-stack && /tmp/kap-stack
 g++ -std=c++17 -Itest/host -Isrc test/host/button.cpp src/Button.cpp -o /tmp/kap-button && /tmp/kap-button
 ```

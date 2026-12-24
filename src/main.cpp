@@ -8,6 +8,7 @@
 #include "gamemodes/BierKwartier.h"
 #include "gamemodes/Crash.h"
 #include "gamemodes/Stack.h"
+#include "gamemodes/BakOff.h"
 
 namespace
 {
@@ -29,6 +30,8 @@ void startGame()
     game.reset(new Crash(crashRoundUp, crashSixChance));
   else if (gamemode == stackMode)
     game.reset(new Stack(stackStartInterval, stackSpeedIncrease));
+  else if (gamemode == bakOffMode)
+    game.reset(new BakOff(bakOffTime));
   else
     game.reset(new KaputtMachen(gamemode == levelMode ? levels : 1, enabledSegments));
   game->setLightDriver(lights);
@@ -72,7 +75,7 @@ void setup()
 
   prefs.begin("kaputtmachen", false);
   gamemode = prefs.getUInt("gamemode", 0);
-  if (gamemode > stackMode)
+  if (gamemode > bakOffMode)
     gamemode = 0;
   enabledSegments = prefs.getUInt("enabledSegments", allSegments);
   if (!enabledSegments || enabledSegments > allSegments)
@@ -93,6 +96,9 @@ void setup()
   stackSpeedIncrease = prefs.getUInt("stackSpeedIncrease", defaultStackSpeedIncrease);
   if (stackSpeedIncrease < 5 || stackSpeedIncrease > 100)
     stackSpeedIncrease = defaultStackSpeedIncrease;
+  bakOffTime = prefs.getUInt("bakOffTime", defaultBakOffTime);
+  if (bakOffTime < minBakOffTime || bakOffTime > maxBakOffTime)
+    bakOffTime = defaultBakOffTime;
   primaryR = prefs.getUInt("primaryR", 255);
   primaryG = prefs.getUInt("primaryG", 255);
   primaryB = prefs.getUInt("primaryB", 0);

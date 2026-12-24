@@ -31,9 +31,8 @@ void BierKwartier::handleLongPress()
     currentState = State::TIMER;
     timerStart = millis();
   }
-  else if (currentState == State::TIMER)
+  else if (currentState == State::TIMER || currentState == State::END)
   {
-    // Go back to idle state
     lightDriver->clearBuffer();
     currentState = State::IDLE;
   }
@@ -122,19 +121,46 @@ void BierKwartier::update()
     // run the game
     break;
   case State::TIMER:
-    unsigned long timeLeft = timerTime - (millis() - timerStart);
-    if (millis() - timerStart > timerTime)
+  {
+    const unsigned long currentMillis = millis();
+    const unsigned long elapsed = currentMillis - timerStart;
+    if (elapsed >= timerTime)
     {
-      timeLeft = 0;
+      currentState = State::END;
+      endStarted = currentMillis;
+      updateEndPulse();
     }
-    calculateLightsOn(timeLeft, timerTime);
-
-    if (timeLeft == 0)
+    else
     {
-      currentState = State::IDLE;
+      calculateLightsOn(timerTime - elapsed, timerTime);
     }
     break;
   }
+  case State::END:
+    updateEndPulse();
+    break;
+  }
+}
+
+void BierKwartier::updateEndPulse()
+{
+  constexpr unsigned long pulseCycleMs = 900;
+  constexpr unsigned long frameMs = 10;
+  const unsigned long currentMillis = millis();
+  if (currentMillis - lastEndFrameAt < frameMs)
+    return;
+
+  const unsigned long phase = (currentMillis - endStarted) % pulseCycleMs;
+  const unsigned long halfCycle = pulseCycleMs / 2;
+  const unsigned long ramp = phase <= halfCycle ? phase : pulseCycleMs - phase;
+  const int brightness = 255 * ramp / halfCycle;
+
+  lightDriver->clearBuffer();
+  for (unsigned int ring = 0; ring < NUMSEGMENTS; ++ring)
+    for (unsigned int led = 0; led < PIXELSPERSEGMENT; ++led)
+      lightDriver->setColor(ring, led, brightness, 0, 0);
+  lightDriver->update();
+  lastEndFrameAt = currentMillis;
 }
 
 // double lookup[] = {0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0};
@@ -161,28 +187,27 @@ void BierKwartier::calculateLightsOn(unsigned long timeLeft, unsigned long total
       {
         // lightDriver->setColor(i, 0, primaryR, primaryG, primaryB);
         unsigned long timeLeftSegment = timeLeft - (timePerSegment * i);
-        // This segment has atleast some light
         for (int j = 0; j < 8; j++)
         {
-          if ((double)timeLeftSegment > (lookup[j] * (double)timePerSegment))
+          const double fadeStart = j == 0 ? 1.0 : lookup[j - 1];
+          const double fadeEnd = lookup[j];
+          const double remaining = (double)timeLeftSegment / timePerSegment;
+          unsigned int brightness = 0;
+          if (remaining >= fadeStart)
           {
-            // light up segment based
-            // j=0 -> segment 7
-            //  j=1 -> segment 6,8
-            // j=2 -> segment 5,9
-            //...
-            // j=7 -> segment 0
-
-            if (j == 0 || j == 7)
-            {
-              lightDriver->setColor(i, 7 - j, secondaryR, secondaryG, secondaryB);
-            }
-            else
-            {
-              lightDriver->setColor(i, 7 - j, secondaryR, secondaryG, secondaryB);
-              lightDriver->setColor(i, 7 + j, secondaryR, secondaryG, secondaryB);
-            }
+            brightness = 255;
           }
+          else if (remaining > fadeEnd)
+          {
+            brightness = (remaining - fadeEnd) * 255 / (fadeStart - fadeEnd);
+          }
+
+          const int red = secondaryR * brightness / 255;
+          const int green = secondaryG * brightness / 255;
+          const int blue = secondaryB * brightness / 255;
+          lightDriver->setColor(i, 7 - j, red, green, blue);
+          if (j > 0 && j < 7)
+            lightDriver->setColor(i, 7 + j, red, green, blue);
         }
       }
     }

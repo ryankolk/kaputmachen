@@ -1,4 +1,4 @@
-import { Gauge, Layers } from "lucide-react";
+import { Gauge, Layers, Timer } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useEffect, useState } from "react";
@@ -56,6 +56,7 @@ function Card({
   crashSixChance: crashSixChanceProp,
   stackStartInterval: stackStartIntervalProp,
   stackSpeedIncrease: stackSpeedIncreaseProp,
+  bakOffTime: bakOffTimeProp,
 }: {
   title: string;
   content: string;
@@ -68,7 +69,8 @@ function Card({
     crashRoundUp?: boolean,
     crashSixChance?: number,
     stackStartInterval?: number,
-    stackSpeedIncrease?: number
+    stackSpeedIncrease?: number,
+    bakOffTime?: number
   ) => void;
   enabledSegments?: number;
   levels?: number;
@@ -77,6 +79,7 @@ function Card({
   crashSixChance?: number;
   stackStartInterval?: number;
   stackSpeedIncrease?: number;
+  bakOffTime?: number;
 }) {
   const [target, setTarget] = useState(levels);
   const [mask, setMask] = useState(enabledSegments ?? 63);
@@ -85,6 +88,7 @@ function Card({
   const [sixChance, setSixChance] = useState(crashSixChanceProp ?? 17);
   const [stackStartInterval, setStackStartInterval] = useState(stackStartIntervalProp ?? 300);
   const [stackSpeedIncrease, setStackSpeedIncrease] = useState(stackSpeedIncreaseProp ?? 20);
+  const [bakOffTime, setBakOffTime] = useState(bakOffTimeProp ?? 120);
   return (
     <Dialog onOpenChange={(open) => {
       if (open) {
@@ -95,6 +99,7 @@ function Card({
         setSixChance(crashSixChanceProp ?? 17);
         setStackStartInterval(stackStartIntervalProp ?? 300);
         setStackSpeedIncrease(stackSpeedIncreaseProp ?? 20);
+        setBakOffTime(bakOffTimeProp ?? 120);
       }
     }}>
       <DialogTrigger asChild>
@@ -253,8 +258,30 @@ function Card({
             </p>
           </fieldset>
         )}
+        {bakOffTimeProp !== undefined && (
+          <fieldset>
+            <legend className="mb-2 font-medium">Bak-off instellingen</legend>
+            <div className="mb-1 flex justify-between gap-4">
+              <label htmlFor="bak-off-time">Tijd per speler</label>
+              <span>{Math.floor(bakOffTime / 60)}:{String(bakOffTime % 60).padStart(2, "0")}</span>
+            </div>
+            <input
+              id="bak-off-time"
+              type="range"
+              className="w-full accent-[#188FB6]"
+              min={30}
+              max={900}
+              step={30}
+              value={bakOffTime}
+              onChange={(event) => setBakOffTime(Number(event.target.value))}
+            />
+            <p className="mt-1 text-sm text-gray-300">
+              Stel de kloktijd voor elke speler in.
+            </p>
+          </fieldset>
+        )}
         <DialogClose asChild>
-          <Button onClick={() => start(target ?? levels, mask, minRoll, roundUpCrashRing, sixChance, stackStartInterval, stackSpeedIncrease)}>
+          <Button onClick={() => start(target ?? levels, mask, minRoll, roundUpCrashRing, sixChance, stackStartInterval, stackSpeedIncrease, bakOffTime)}>
             Begin!
           </Button>
         </DialogClose>
@@ -416,6 +443,7 @@ function App() {
   const [crashSixChance, setCrashSixChance] = useState(17);
   const [stackStartInterval, setStackStartInterval] = useState(300);
   const [stackSpeedIncrease, setStackSpeedIncrease] = useState(20);
+  const [bakOffTime, setBakOffTime] = useState(120);
   const [activeGamemode, setActiveGamemode] = useState<number>(-1);
 
   useEffect(() => {
@@ -447,6 +475,7 @@ function App() {
             crashSixChance?: number;
             stackStartInterval?: number;
             stackSpeedIncrease?: number;
+            bakOffTime?: number;
           };
         };
         if (json.state) {
@@ -480,6 +509,7 @@ function App() {
           setCrashSixChance(json.state.crashSixChance ?? 17);
           setStackStartInterval(json.state.stackStartInterval ?? 300);
           setStackSpeedIncrease(json.state.stackSpeedIncrease ?? 20);
+          setBakOffTime(json.state.bakOffTime ?? 120);
           setActiveGamemode(json.state.gamemode);
         }
       }
@@ -515,7 +545,8 @@ function App() {
     crashRoundUp?: boolean,
     crashSixChance?: number,
     stackStartInterval?: number,
-    stackSpeedIncrease?: number
+    stackSpeedIncrease?: number,
+    bakOffTime?: number
   ) => {
     // Start the game with the given id
     requestJson({
@@ -527,11 +558,12 @@ function App() {
       crashSixChance,
       stackStartInterval,
       stackSpeedIncrease,
+      bakOffTime,
     });
   };
 
   return (
-    <div className="bg-gradient-to-b from-[#188FB6] to-[#0F5F79] min-h-screen">
+    <div className="w-full min-h-screen bg-gradient-to-b from-[#188FB6] to-[#0F5F79]">
       <header className="h-16 w-full bg-[#21252A] flex items-center justify-between px-8 text-white">
         <div className="w-4"></div>
         <div className="font-bold">KAPUTMACHEN</div>
@@ -602,10 +634,10 @@ function App() {
           </Dialog>
         </div>
       </header>
-      <div className="px-4 pt-4 pb-[calc(20vw+2rem)] gap-4 grid">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pt-4 pb-[calc(20vw+2rem)] md:grid-cols-2">
         <Card
           title="Kaputmachen"
-          content="Druk kort op de knop. Stel in hoeveel treffers elk glas nodig heeft; kies 1 om het in één keer te vullen."
+          content="Vul de glazen en kijk of je er een op moet drinken. Vul hem bij hoe je wil en zet hem terug!"
           Icon={<Glass />}
           selected={activeGamemode === 0 || activeGamemode === 2}
           levels={activeGamemode === 0 ? 1 : levels}
@@ -617,7 +649,7 @@ function App() {
         />
         <Card
           title="Crash"
-          content="Houd de knop ingedrukt en laat los vóór de crash. Alleen volle ringen tellen. Rood betekent verloren."
+          content="Houd de knop ingedrukt en laat los vóór de crash. Winnen is uitdelen en verliezen is drinken en drinken is winnen!. Speel 'alles of niets' als je niet bang bent voor een crash."
           Icon={<Gauge size={48} />}
           selected={activeGamemode === 3}
           crashRoundUp={crashRoundUp}
@@ -635,13 +667,22 @@ function App() {
         />
         <Card
           title="Stapel"
-          content="Stapel drie bewegende cirkels op de vorige laag. Alleen overlappende cirkels blijven staan. Houd lang ingedrukt om opnieuw te beginnen."
+          content="Stapel drie bewegende cirkels op de vorige laag. Alleen overlappende cirkels blijven staan. Hoe ver schop jij het?."
           Icon={<Layers size={48} />}
           selected={activeGamemode === 4}
           stackStartInterval={stackStartInterval}
           stackSpeedIncrease={stackSpeedIncrease}
           start={(_, __, ___, ____, _____, startInterval, speedIncrease) =>
             handleStartGame(4, undefined, undefined, undefined, undefined, undefined, startInterval, speedIncrease)}
+        />
+        <Card
+          title="Bak-off"
+          content="Kijk wie er moet beginnen en druk  om de klok te starten. Als je tijd op is, heb je veloren."
+          Icon={<Timer size={48} />}
+          selected={activeGamemode === 5}
+          bakOffTime={bakOffTime}
+          start={(_, __, ___, ____, _____, ______, _______, timeLimit) =>
+            handleStartGame(5, undefined, undefined, undefined, undefined, undefined, undefined, undefined, timeLimit)}
         />
       </div>
       <div className="fixed bottom-0 left-0 right-0 bg-[#21252A] p-4 text-white grid grid-cols-6 gap-4">

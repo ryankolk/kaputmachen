@@ -28,6 +28,8 @@ private:
 
   unsigned long timerStart = 0;
   unsigned long timerTime = 900000; // 900000; // 15 minutes
+  unsigned long endStarted = 0;
+  unsigned long lastEndFrameAt = 0;
 
   State currentState = State::IDLE;
 
@@ -47,6 +49,7 @@ private:
 
   void LightUpSegment(int segment, int fade, int r, int g, int b);
   void calculateLightsOn(unsigned long timeLeft, unsigned long totalTime);
+  void updateEndPulse();
   unsigned int cycleRun = 0;
 };
 

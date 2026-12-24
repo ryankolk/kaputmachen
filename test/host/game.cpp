@@ -1,6 +1,7 @@
 #include "gamemodes/KaputtMachen.h"
 #include "gamemodes/BierKwartier.h"
 #include "gamemodes/Crash.h"
+#include "gamemodes/BakOff.h"
 
 unsigned long now = 0;
 int landing = 0;
@@ -293,6 +294,188 @@ void testBierKwartierMinimumRoll()
       assert(lights.red[ring][led] == 255 && lights.blue[ring][led] == 255);
 }
 
+void testBierKwartierTimerEndPulse()
+{
+  LightDriver lights;
+  BierKwartier game;
+  game.lightDriver = &lights;
+  now = 100;
+  game.handleLongPress();
+
+  now += 900000;
+  game.update();
+  assert(lights.red[0][0] == 0);
+  now += 225;
+  game.update();
+  assert(lights.red[0][0] >= 126 && lights.red[0][0] <= 128);
+  now += 225;
+  game.update();
+  assert(lights.red[0][0] == 255);
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == 255 &&
+             lights.green[ring][led] == 0 &&
+             lights.blue[ring][led] == 0);
+
+  now += 225;
+  game.update();
+  assert(lights.red[0][0] >= 126 && lights.red[0][0] <= 128);
+  now += 225;
+  game.update();
+  assert(lights.red[0][0] == 0);
+
+  now += 225;
+  game.update();
+  assert(lights.red[0][0] >= 126 && lights.red[0][0] <= 128);
+
+  game.handleLongPress();
+  game.update();
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == 0);
+}
+
+void testBakOffAlternatesClocksAndShowsWinner()
+{
+  LightDriver lights;
+  BakOff game(120);
+  game.lightDriver = &lights;
+  now = 0;
+  landing = 0;
+  game.update();
+
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == (ring % 2 == 0 ? 255 : 0) &&
+             lights.green[ring][led] == (ring % 2 == 0 ? 0 : 255) &&
+             lights.blue[ring][led] == (ring % 2 == 0 ? 255 : 0));
+
+  game.handlePress();
+  assert(lights.green[5][0] == 255 && lights.red[0][0] == 0);
+  now += 20;
+  game.update();
+  assert(lights.red[0][0] > 0 && lights.red[0][0] < 255 &&
+         lights.green[5][0] > 0 && lights.green[5][0] < 255);
+
+  for (int frame = 0; frame < 50; ++frame)
+  {
+    now += 250;
+    game.update();
+  }
+  bool onlyPrimary = true;
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      onlyPrimary = onlyPrimary && !lights.green[ring][led] &&
+                    lights.red[ring][led] == lights.blue[ring][led];
+  assert(onlyPrimary);
+  const int selectedBrightness = lights.red[0][0];
+  assert(selectedBrightness > 0 && selectedBrightness < 255);
+  now += 300;
+  game.update();
+  assert(lights.red[0][0] > 0 &&
+         lights.red[0][0] < selectedBrightness);
+
+  now += 120000;
+  game.update();
+  bool stillWaitingForPress = true;
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      stillWaitingForPress = stillWaitingForPress &&
+                             !lights.green[ring][led] &&
+                             lights.red[ring][led] == lights.blue[ring][led];
+  assert(stillWaitingForPress);
+  game.handlePress();
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == 255 &&
+             lights.green[ring][led] == 0 &&
+             lights.blue[ring][led] == 255);
+
+  now += 1000;
+  game.update();
+  assert(lights.red[5][7] > 0 && lights.red[5][7] < 255 &&
+         lights.blue[5][7] == lights.red[5][7] &&
+         lights.red[5][0] == 255 &&
+         lights.red[5][6] == 255 && lights.red[5][8] == 255);
+  now += 2000;
+  game.update();
+  assert(lights.red[5][7] == 0 && lights.blue[5][7] == 0 &&
+         lights.red[5][0] == 255 &&
+         lights.red[5][6] > 0 && lights.red[5][6] < 255 &&
+         lights.red[5][6] == lights.red[5][8]);
+  now += 57000;
+  game.update();
+  for (int led = 0; led < 14; ++led)
+    for (int ring = 0; ring < 6; ++ring)
+      assert(lights.red[ring][led] == (ring < 3 ? 255 : 0) &&
+             lights.green[ring][led] == 0 &&
+             lights.blue[ring][led] == (ring < 3 ? 255 : 0));
+
+  game.handlePress();
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == 0 &&
+             lights.green[ring][led] == 255 &&
+             lights.blue[ring][led] == 0);
+
+  now += 30000;
+  game.handlePress();
+  now += 60000;
+  game.update();
+
+  now += 300;
+  game.update();
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+    {
+      bool inRemainingTime = ring < 4;
+      if (ring == 4)
+        inRemainingTime = led == 0 || led == 1 || led == 13 ||
+                          led == 2 || led == 12 || led == 3 || led == 11;
+      assert(lights.red[ring][led] == 0 &&
+             lights.green[ring][led] == (inRemainingTime ? 255 : 127) &&
+             lights.blue[ring][led] == 0);
+    }
+
+  now += 300;
+  game.update();
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.green[ring][led] == 255);
+
+  game.handleLongPress();
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+      assert(lights.red[ring][led] == (ring % 2 == 0 ? 255 : 0) &&
+             lights.green[ring][led] == (ring % 2 == 0 ? 0 : 255));
+}
+
+void testBakOffCanChooseSecondaryToStart()
+{
+  LightDriver lights;
+  BakOff game(120);
+  game.lightDriver = &lights;
+  now = 0;
+  landing = 1;
+  game.handlePress();
+  for (int frame = 0; frame < 50; ++frame)
+  {
+    now += 250;
+    game.update();
+  }
+
+  bool onlySecondary = true;
+  for (int ring = 0; ring < 6; ++ring)
+    for (int led = 0; led < 14; ++led)
+    {
+      onlySecondary = onlySecondary && !lights.red[ring][led] &&
+                      !lights.blue[ring][led];
+    }
+  assert(onlySecondary);
+  game.handlePress();
+  assert(lights.green[0][0] == 255 && lights.red[0][0] == 0);
+}
+
 int main()
 {
   testKaputtMachen();
@@ -302,4 +485,7 @@ int main()
   testCrashSixChance();
   testCrashWinCompletesFadeOnTime();
   testBierKwartierMinimumRoll();
+  testBierKwartierTimerEndPulse();
+  testBakOffAlternatesClocksAndShowsWinner();
+  testBakOffCanChooseSecondaryToStart();
 }
